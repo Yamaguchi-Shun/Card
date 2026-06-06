@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SWAP</title>
+    <style>
+        :root {
+            --pinch-color: #FFD2D2;
+            --pinch-border: #DC3545;
+            --want-color: #FFF3CD;
+            --want-border: #FFC107;
+            --yuru-color: #D1E7DD;
+            --yuru-border: #198754;
+            --avail-color: #E7F1FF;
+            --avail-border: #0D6EFD;
+            --bg-color: #F8F9FA;
+            --text-color: #212529;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 15px 0;
+            border-bottom: 2px solid #E9ECEF;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            color: #212529;
+        }
+
+        .subtitle {
+            font-size: 0.8rem;
+            color: #6C757D;
+            margin-top: 5px;
+            letter-spacing: 0.02em;
+        }
+
+        /* ユーザー登録エリアのスタイル */
+        .user-setup-section {
+            background: #FFFFFF;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+
+        .user-setup-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .user-setup-group input {
+            flex: 1;
+        }
+
+        .setup-btn {
+            background: #212529;
+            color: white;
+            border: none;
+            padding: 0 15px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .user-status-display {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #212529;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .change-name-btn {
+            background: none;
+            border: none;
+            color: #6C757D;
+            cursor: pointer;
+            font-size: 0.8rem;
+            text-decoration: underline;
+            padding: 0;
+        }
+
+        /* フォームのスタイル */
+        .form-section {
+            background: #FFFFFF;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            margin-bottom: 30px;
+        }
+
+        .form-section h2 {
+            margin-top: 0;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+            color: #495057;
+        }
+
+        input[type="text"], input[type="date"] {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #CED4DA;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        .radio-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 5px;
+        }
+
+        .radio-label {
+            display: block;
+            text-align: center;
+            background: #F1F3F5;
+            padding: 10px 5px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: bold;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        input[type="radio"] {
+            display: none;
+        }
+
+        input[id="level-pinch"]:checked + .radio-label { background: var(--pinch-color); border-color: var(--pinch-border); }
+        input[id="level-want"]:checked + .radio-label { background: var(--want-color); border-color: var(--want-border); }
+        input[id="level-yuru"]:checked + .radio-label { background: var(--yuru-color); border-color: var(--yuru-border); }
+        input[id="level-avail"]:checked + .radio-label { background: var(--avail-color); border-color: var(--avail-border); }
+
+        .submit-btn {
+            width: 100%;
+            background: #212529;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+
+        .submit-btn:hover {
+            background: #495057;
+        }
+
+        /* 表示切り替えコントロール */
+        .view-controls {
+            display: flex;
+            background: #E9ECEF;
+            padding: 4px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .view-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 8px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #6C757D;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .view-btn.active {
+            background: #FFFFFF;
+            color: #212529;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* カテゴリ分け用見出し */
+        .category-heading {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #495057;
+            margin: 25px 0 10px 0;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #CED4DA;
+        }
+
+        /* タイムラインのスタイル */
+        .timeline-section h2 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .card {
+            background: #FFFFFF;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .card.pinch { border-left: 10px solid var(--pinch-border); background-color: var(--pinch-color); }
+        .card.want { border-left: 10px solid var(--want-border); background-color: var(--want-color); }
+        .card.yuru { border-left: 10px solid var(--yuru-border); background-color: var(--yuru-color); }
+        .card.avail { border-left: 10px solid var(--avail-border); background-color: var(--avail-color); }
+
+        .card.success-done {
+            border-left: 10px solid #6C757D !important;
+            background-color: #E9ECEF !important;
+            opacity: 0.6;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-weight: 900;
+            font-size: 1.15rem;
+        }
+
+        .success-badge {
+            font-size: 0.75rem;
+            font-weight: bold;
+            background: #6C757D;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+            letter-spacing: 0.05em;
+        }
+
+        .card-body {
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .card-reason {
+            margin-top: 5px;
+            font-style: italic;
+            color: #495057;
+        }
+
+        .card-partner {
+            margin-top: 8px;
+            padding-top: 4px;
+            border-top: 1px dashed #CED4DA;
+            font-size: 0.85rem;
+            color: #495057;
+            font-weight: bold;
+        }
+
+        .action-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0,0,0,0.15);
+            color: #212529;
+            padding: 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            margin-top: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #212529;
+            color: white;
+        }
+
+        .action-btn.disabled {
+            background: #DEE2E6;
+            color: #6C757D;
+            border: none;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>SWAP</h1>
+        <div class="subtitle">お互いの生活リズムを守るための、クイック・シフトマッチング</div>
+    </header>
+
+    <div class="user-setup-section" id="user-setup-area">
+        <div id="setup-form">
+            <label>利用を始める前に、あなたの名前を入力してください</label>
+            <div class="user-setup-group">
+                <input type="text" id="username-input" placeholder="例：山田 太郎">
+                <button class="setup-btn" onclick="registerUser()">登録</button>
+            </div>
+        </div>
+        <div id="setup-display" style="display: none;" class="user-status-display">
+            <span>USER: <span id="current-user-name"></span> さん</span>
+            <button class="change-name-btn" onclick="enableNameChange()">名前を変更する</button>
+        </div>
+    </div>
+
+    <section class="form-section">
+        <h2>現在の状況をタイムラインに流す</h2>
+        <div class="form-group">
+            <label>対象の日付</label>
+            <input type="date" id="input-date" value="2026-07-20">
+        </div>
+        <div class="form-group">
+            <label>時間帯</label>
+            <input type="text" id="input-time" value="18:00 - 22:00">
+        </div>
+        <div class="form-group">
+            <label>ひと言（理由や条件など）</label>
+            <input type="text" id="input-reason" placeholder="例: 明日1限テストなのに課題がヤバい / 急に予定空いたので入れます！">
+        </div>
+        <div class="form-group">
+            <label>ステータス</label>
+            <div class="radio-group">
+                <div>
+                    <input type="radio" name="level" id="level-pinch" value="pinch" checked>
+                    <label for="level-pinch" class="radio-label">ピンチ！！！</label>
+                </div>
+                <div>
+                    <input type="radio" name="level" id="level-want" value="want">
+                    <label for="level-want" class="radio-label">代わって欲しい！！</label>
+                </div>
+                <div>
+                    <input type="radio" name="level" id="level-yuru" value="yuru">
+                    <label for="level-yuru" class="radio-label">余裕あったらお願い！</label>
+                </div>
+                <div>
+                    <input type="radio" name="level" id="level-avail" value="avail">
+                    <label for="level-avail" class="radio-label">自分いけます！</label>
+                </div>
+            </div>
+        </div>
+        <button class="submit-btn" onclick="addTrade()">この内容でSWAPに投稿する</button>
+    </section>
+
+    <div class="view-controls">
+        <button id="btn-date-view" class="view-btn active" onclick="switchView('date')">日付順</button>
+        <button id="btn-cat-view" class="view-btn" onclick="switchView('category')">状況別</button>
+    </div>
+
+    <section class="timeline-section">
+        <h2>タイムライン</h2>
+        <div id="timeline"></div>
+    </section>
+</div>
+
+<script>
+    let currentUserName = "";
+
+    let trades = [
+        { id: 1, name: "佐藤", date: "2026-07-25", time: "12:00 - 17:00", reason: "サークルの急なミーティングが入っちゃった", level: "want", levelText: "代わって欲しい！！", status: "open", partner: null },
+        { id: 2, name: "高橋", date: "2026-07-22", time: "18:00 - 23:00", reason: "暇になったので誰の枠でも代われますよ！", level: "avail", levelText: "自分いけます！", status: "open", partner: null },
+        { id: 3, name: "鈴木", date: "2026-07-20", time: "09:00 - 14:00", reason: "明日1限テストなのに課題がヤバい", level: "pinch", levelText: "ピンチ！！！", status: "open", partner: null }
+    ];
+
+    let currentView = 'date';
+
+    function registerUser() {
+        const input = document.getElementById('username-input').value.trim();
+        if (!input) {
+            alert("名前を入力してください。");
+            return;
+        }
+        currentUserName = input;
+        
+        document.getElementById('setup-form').style.display = 'none';
+        document.getElementById('setup-display').style.display = 'flex';
+        document.getElementById('current-user-name').innerText = currentUserName;
+        
+        renderTimeline();
+    }
+
+    function enableNameChange() {
+        document.getElementById('setup-form').style.display = 'block';
+        document.getElementById('setup-display').style.display = 'none';
+    }
+
+    function switchView(viewMode) {
+        currentView = viewMode;
+        document.getElementById('btn-date-view').classList.toggle('active', viewMode === 'date');
+        document.getElementById('btn-cat-view').classList.toggle('active', viewMode === 'category');
+        renderTimeline();
+    }
+
+    function createCardHtml(trade) {
+        const effectiveMe = currentUserName || "あなた";
+        const isMe = trade.name === effectiveMe;
+        const isDone = trade.status === "done";
+        
+        let cardClass = `card ${trade.level}`;
+        if (isDone) cardClass += " success-done";
+
+        let headerRight = "";
+        let btnHtml = "";
+        let partnerHtml = "";
+
+        if (isDone) {
+            headerRight = `<span class="success-badge">SWAP成立</span>`;
+            btnHtml = `<button class="action-btn disabled" disabled>マッチング済み</button>`;
+            
+            if (trade.level === "avail") {
+                partnerHtml = `<div class="card-partner">依頼手: ${trade.partner}さん</div>`;
+            } else {
+                partnerHtml = `<div class="card-partner">引き受け手: ${trade.partner}さん</div>`;
+            }
+        } else {
+            let btnText = "";
+            if (isMe) {
+                btnText = "投稿を取り下げる";
+            } else if (trade.level === "avail") {
+                btnText = `${trade.name}さんにシフトをお願いする`;
+            } else {
+                btnText = `${trade.name}さんのシフトを代わる`;
+            }
+            btnHtml = `<button class="action-btn" onclick="handleAction(${trade.id}, ${isMe}, '${trade.level}')">${btnText}</button>`;
+        }
+
+        return `
+            <div class="${cardClass}">
+                <div class="card-header">
+                    <div class="card-title">${trade.levelText}</div>
+                    ${headerRight}
+                </div>
+                <div class="card-body">
+                    <b>メンバー:</b> ${trade.name}さん<br>
+                    <b>日時:</b> ${trade.date} (${trade.time})<br>
+                    <b>ひと言:</b> <span class="card-reason">「${trade.reason}」</span>
+                    ${partnerHtml}
+                </div>
+                ${btnHtml}
+            </div>
+        `;
+    }
+
+    function renderTimeline() {
+        const timeline = document.getElementById('timeline');
+        timeline.innerHTML = '';
+
+        if(trades.length === 0) {
+            timeline.innerHTML = '<div style="text-align:center; color:#6c757d; padding:20px;">現在、募集中のシフトはありません。</div>';
+            return;
+        }
+
+        if (currentView === 'date') {
+            let sortedTrades = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date));
+            sortedTrades.forEach(trade => {
+                timeline.innerHTML += createCardHtml(trade);
+            });
+        } else {
+            const categories = [
+                { type: 'pinch', label: '最優先：ピンチ！！！' },
+                { type: 'want', label: '要請：代わって欲しい！！' },
+                { type: 'yuru', label: '調整：余裕あったらお願い！' },
+                { type: 'avail', label: '立候補：自分いけます！' }
+            ];
+
+            categories.forEach(cat => {
+                let filtered = trades.filter(t => t.level === cat.type);
+                if (filtered.length > 0) {
+                    timeline.innerHTML += `<div class="category-heading">${cat.label}</div>`;
+                    filtered.forEach(trade => {
+                        timeline.innerHTML += createCardHtml(trade);
+                    });
+                }
+            });
+        }
+    }
+
+    function addTrade() {
+        if (!currentUserName) {
+            alert("投稿する前に、画面上部で名前の登録を行ってください！");
+            return;
+        }
+
+        const date = document.getElementById('input-date').value;
+        const time = document.getElementById('input-time').value;
+        const reason = document.getElementById('input-reason').value;
+        const levelRadio = document.querySelector('input[name="level"]:checked').value;
+
+        if(!reason) {
+            alert("ひと言（理由や条件）は必ず入力してください！");
+            return;
+        }
+
+        let levelText = "";
+        if(levelRadio === 'pinch') levelText = "ピンチ！！！";
+        else if(levelRadio === 'want') levelText = "代わって欲しい！！";
+        else if(levelRadio === 'yuru') levelText = "余裕あったらお願い！";
+        else levelText = "自分いけます！";
+
+        const newTrade = {
+            id: Date.now(),
+            name: currentUserName,
+            date: date,
+            time: time,
+            reason: reason,
+            level: levelRadio,
+            levelText: levelText,
+            status: "open",
+            partner: null
+        };
+
+        trades.push(newTrade);
+        document.getElementById('input-reason').value = '';
+        renderTimeline();
+    }
+
+    function handleAction(id, isMe, level) {
+        if (!currentUserName) {
+            alert("アクションを実行する前に、画面上部で名前の登録を行ってください！");
+            return;
+        }
+
+        const targetIndex = trades.findIndex(t => t.id === id);
+        if(targetIndex === -1) return;
+
+        if(isMe) {
+            trades.splice(targetIndex, 1);
+            alert("投稿を取り下げました。");
+        } else {
+            const target = trades[targetIndex];
+            target.status = "done"; 
+            target.partner = currentUserName;
+            
+            if (level === "avail") {
+                alert(`${target.name}さんにこの日のシフトを依頼しました！`);
+            } else {
+                alert(`${target.name}さんのシフトを引き受けました！`);
+            }
+        }
+        renderTimeline();
+    }
+
+    renderTimeline();
+</script>
+
+</body>
+</html>
