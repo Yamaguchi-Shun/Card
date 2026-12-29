@@ -1,585 +1,486 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SWAP</title>
-    <style>
-        :root {
-            --pinch-color: #FFD2D2;
-            --pinch-border: #DC3545;
-            --want-color: #FFF3CD;
-            --want-border: #FFC107;
-            --yuru-color: #D1E7DD;
-            --yuru-border: #198754;
-            --avail-color: #E7F1FF;
-            --avail-border: #0D6EFD;
-            --bg-color: #F8F9FA;
-            --text-color: #212529;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            margin: 0;
-            padding: 0;
-        }
-
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        header {
-            text-align: center;
-            padding: 15px 0;
-            border-bottom: 2px solid #E9ECEF;
-            margin-bottom: 25px;
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 2rem;
-            font-weight: 900;
-            letter-spacing: 0.05em;
-            color: #212529;
-        }
-
-        .subtitle {
-            font-size: 0.8rem;
-            color: #6C757D;
-            margin-top: 5px;
-            letter-spacing: 0.02em;
-        }
-
-        /* ユーザー登録エリアのスタイル */
-        .user-setup-section {
-            background: #FFFFFF;
-            padding: 15px 20px;
-            border-radius: 10px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-            margin-bottom: 25px;
-        }
-
-        .user-setup-group {
-            display: flex;
-            gap: 10px;
-            margin-top: 5px;
-        }
-
-        .user-setup-group input {
-            flex: 1;
-        }
-
-        .setup-btn {
-            background: #212529;
-            color: white;
-            border: none;
-            padding: 0 15px;
-            border-radius: 6px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        .user-status-display {
-            font-size: 0.9rem;
-            font-weight: bold;
-            color: #212529;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .change-name-btn {
-            background: none;
-            border: none;
-            color: #6C757D;
-            cursor: pointer;
-            font-size: 0.8rem;
-            text-decoration: underline;
-            padding: 0;
-        }
-
-        /* フォームのスタイル */
-        .form-section {
-            background: #FFFFFF;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-            margin-bottom: 30px;
-        }
-
-        .form-section h2 {
-            margin-top: 0;
-            font-size: 1.1rem;
-            margin-bottom: 15px;
-            color: #495057;
-        }
-
-        .form-group {
-            margin-bottom: 15px;
-        }
-
-        label {
-            display: block;
-            font-weight: bold;
-            font-size: 0.85rem;
-            margin-bottom: 5px;
-            color: #495057;
-        }
-
-        input[type="text"], input[type="date"] {
-            width: 100%;
-            padding: 10px;
-            box-sizing: border-box;
-            border: 1px solid #CED4DA;
-            border-radius: 6px;
-            font-size: 1rem;
-        }
-
-        .radio-group {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-top: 5px;
-        }
-
-        .radio-label {
-            display: block;
-            text-align: center;
-            background: #F1F3F5;
-            padding: 10px 5px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 0.8rem;
-            font-weight: bold;
-            transition: all 0.2s;
-            border: 2px solid transparent;
-        }
-
-        input[type="radio"] {
-            display: none;
-        }
-
-        input[id="level-pinch"]:checked + .radio-label { background: var(--pinch-color); border-color: var(--pinch-border); }
-        input[id="level-want"]:checked + .radio-label { background: var(--want-color); border-color: var(--want-border); }
-        input[id="level-yuru"]:checked + .radio-label { background: var(--yuru-color); border-color: var(--yuru-border); }
-        input[id="level-avail"]:checked + .radio-label { background: var(--avail-color); border-color: var(--avail-border); }
-
-        .submit-btn {
-            width: 100%;
-            background: #212529;
-            color: white;
-            border: none;
-            padding: 12px;
-            border-radius: 6px;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 10px;
-            transition: background 0.2s;
-        }
-
-        .submit-btn:hover {
-            background: #495057;
-        }
-
-        /* 表示切り替えコントロール */
-        .view-controls {
-            display: flex;
-            background: #E9ECEF;
-            padding: 4px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-
-        .view-btn {
-            flex: 1;
-            background: transparent;
-            border: none;
-            padding: 8px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            color: #6C757D;
-            cursor: pointer;
-            border-radius: 6px;
-            transition: all 0.2s;
-        }
-
-        .view-btn.active {
-            background: #FFFFFF;
-            color: #212529;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-
-        /* カテゴリ分け用見出し */
-        .category-heading {
-            font-size: 0.9rem;
-            font-weight: bold;
-            color: #495057;
-            margin: 25px 0 10px 0;
-            padding-bottom: 5px;
-            border-bottom: 2px solid #CED4DA;
-        }
-
-        /* タイムラインのスタイル */
-        .timeline-section h2 {
-            font-size: 1.1rem;
-            margin-bottom: 15px;
-            color: #495057;
-        }
-
-        .card {
-            background: #FFFFFF;
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 15px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-            position: relative;
-            transition: all 0.3s;
-        }
-
-        .card.pinch { border-left: 10px solid var(--pinch-border); background-color: var(--pinch-color); }
-        .card.want { border-left: 10px solid var(--want-border); background-color: var(--want-color); }
-        .card.yuru { border-left: 10px solid var(--yuru-border); background-color: var(--yuru-color); }
-        .card.avail { border-left: 10px solid var(--avail-border); background-color: var(--avail-color); }
-
-        .card.success-done {
-            border-left: 10px solid #6C757D !important;
-            background-color: #E9ECEF !important;
-            opacity: 0.6;
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-
-        .card-title {
-            font-weight: 900;
-            font-size: 1.15rem;
-        }
-
-        .success-badge {
-            font-size: 0.75rem;
-            font-weight: bold;
-            background: #6C757D;
-            color: white;
-            padding: 3px 8px;
-            border-radius: 4px;
-            letter-spacing: 0.05em;
-        }
-
-        .card-body {
-            font-size: 0.95rem;
-            line-height: 1.5;
-        }
-
-        .card-reason {
-            margin-top: 5px;
-            font-style: italic;
-            color: #495057;
-        }
-
-        .card-partner {
-            margin-top: 8px;
-            padding-top: 4px;
-            border-top: 1px dashed #CED4DA;
-            font-size: 0.85rem;
-            color: #495057;
-            font-weight: bold;
-        }
-
-        .action-btn {
-            width: 100%;
-            background: rgba(255, 255, 255, 0.8);
-            border: 1px solid rgba(0,0,0,0.15);
-            color: #212529;
-            padding: 8px;
-            border-radius: 6px;
-            font-weight: bold;
-            margin-top: 12px;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .action-btn:hover {
-            background: #212529;
-            color: white;
-        }
-
-        .action-btn.disabled {
-            background: #DEE2E6;
-            color: #6C757D;
-            border: none;
-            cursor: not-allowed;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アイカツ！アンコール 2弾 配列検索ツール</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./data.js"></script>
+<style>
+  /* 番号が左右で揃うように高さを均一化 */
+  .pair-grid table tr {
+    height: 62px;
+  }
+  .pair-grid table tr.past-row {
+    opacity: 0.55;
+    background: #f8fafc;
+  }
+  @media (max-width: 640px) {
+    .pair-grid table tr {
+      height: 48px;
+    }
+  }
+</style>
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <h1>SWAP</h1>
-        <div class="subtitle">お互いの生活リズムを守るための、クイック・シフトマッチング</div>
-    </header>
+<h1>アイカツ！アンコール 2弾 配列検索ツール</h1>
 
-    <div class="user-setup-section" id="user-setup-area">
-        <div id="setup-form">
-            <label>利用を始める前に、あなたの名前を入力してください</label>
-            <div class="user-setup-group">
-                <input type="text" id="username-input" placeholder="例：山田 太郎">
-                <button class="setup-btn" onclick="registerUser()">登録</button>
-            </div>
-        </div>
-        <div id="setup-display" style="display: none;" class="user-status-display">
-            <span>USER: <span id="current-user-name"></span> さん</span>
-            <button class="change-name-btn" onclick="enableNameChange()">名前を変更する</button>
-        </div>
-    </div>
+<div class="panel">
+  <div class="tabs">
+    <div class="tab active" data-side="right">右シリンダー</div>
+    <div class="tab" data-side="left">左シリンダー</div>
+    <div class="tab" data-side="mix">左右ミックス特定</div>
+  </div>
+  <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
+  <div class="row">
+    <button id="searchBtn">検索</button>
+    <button class="sub" id="clearBtn">クリア</button>
+    <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
+  </div>
+  <div id="modeHint" class="muted" style="margin-top:6px;">
+    単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+  </div>
+</div>
 
-    <section class="form-section">
-        <h2>現在の状況をタイムラインに流す</h2>
-        <div class="form-group">
-            <label>対象の日付</label>
-            <input type="date" id="input-date" value="2026-07-20">
-        </div>
-        <div class="form-group">
-            <label>時間帯</label>
-            <input type="text" id="input-time" value="18:00 - 22:00">
-        </div>
-        <div class="form-group">
-            <label>ひと言（理由や条件など）</label>
-            <input type="text" id="input-reason" placeholder="例: 明日1限テストなのに課題がヤバい / 急に予定空いたので入れます！">
-        </div>
-        <div class="form-group">
-            <label>ステータス</label>
-            <div class="radio-group">
-                <div>
-                    <input type="radio" name="level" id="level-pinch" value="pinch" checked>
-                    <label for="level-pinch" class="radio-label">ピンチ！！！</label>
-                </div>
-                <div>
-                    <input type="radio" name="level" id="level-want" value="want">
-                    <label for="level-want" class="radio-label">代わって欲しい！！</label>
-                </div>
-                <div>
-                    <input type="radio" name="level" id="level-yuru" value="yuru">
-                    <label for="level-yuru" class="radio-label">余裕あったらお願い！</label>
-                </div>
-                <div>
-                    <input type="radio" name="level" id="level-avail" value="avail">
-                    <label for="level-avail" class="radio-label">自分いけます！</label>
-                </div>
-            </div>
-        </div>
-        <button class="submit-btn" onclick="addTrade()">この内容でSWAPに投稿する</button>
-    </section>
+<div class="panel" id="resultPanel">
+  <div class="muted">番号を入力して「検索」を押してください。</div>
+</div>
 
-    <div class="view-controls">
-        <button id="btn-date-view" class="view-btn active" onclick="switchView('date')">日付順</button>
-        <button id="btn-cat-view" class="view-btn" onclick="switchView('category')">状況別</button>
-    </div>
-
-    <section class="timeline-section">
-        <h2>タイムライン</h2>
-        <div id="timeline"></div>
-    </section>
+<!-- 拡大表示用モーダル -->
+<div id="imgModal" class="modal-overlay">
+  <div class="modal-content">
+    <img id="modalImg" src="" alt="">
+    <div id="modalCaption" class="modal-caption"></div>
+  </div>
 </div>
 
 <script>
-    let currentUserName = "";
+const state = { right: "", left: "", mix: "" };
+let currentSide = "right";
+let lastHits = [];
+let selectedIndex = null;
 
-    let trades = [
-        { id: 1, name: "佐藤", date: "2026-07-25", time: "12:00 - 17:00", reason: "サークルの急なミーティングが入っちゃった", level: "want", levelText: "代わって欲しい！！", status: "open", partner: null },
-        { id: 2, name: "高橋", date: "2026-07-22", time: "18:00 - 23:00", reason: "暇になったので誰の枠でも代われますよ！", level: "avail", levelText: "自分いけます！", status: "open", partner: null },
-        { id: 3, name: "鈴木", date: "2026-07-20", time: "09:00 - 14:00", reason: "明日1限テストなのに課題がヤバい", level: "pinch", levelText: "ピンチ！！！", status: "open", partner: null }
-    ];
+const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
-    let currentView = 'date';
+// 1⇄2, 3⇄4, 5⇄6, 7⇄8, 9⇄10, 11⇄12
+function getPairPatternNo(pNo) {
+  const n = parseInt(pNo, 10);
+  if (isNaN(n)) return null;
+  return n % 2 === 1 ? n + 1 : n - 1;
+}
 
-    function registerUser() {
-        const input = document.getElementById('username-input').value.trim();
-        if (!input) {
-            alert("名前を入力してください。");
-            return;
+// 通常版: E2-XX_RR.webp / ★パラレル版: E2-XX_RR_p1.webp
+function getCardImageUrl(no, rarity, isStar) {
+  const padded = String(no).padStart(2, "0");
+  const r = (rarity || "N").replace(/★/g, "").trim();
+  const suffix = isStar ? "_p1" : "";
+  return `${IMG_BASE}E2-${padded}_${r}${suffix}.webp`;
+}
+
+function getBadgeHtml(item) {
+  const cls = item.star ? "STAR" : (item.rarity || "N");
+  const label = item.star ? item.rarity + "★" : item.rarity;
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function parseInput(str) {
+  return (str.match(/\d+/g) || []).map(n => parseInt(n, 10));
+}
+
+// 残りカードの中から、次の★（パラレル）まであと何枚か計算して表示HTMLを返す
+function buildNextStarInfo(afterList) {
+  const idx = afterList.findIndex(c => c.star);
+  if (idx === -1) {
+    return `<div class="star-info none">★パラレル：残り配列になし</div>`;
+  }
+  const dist = idx + 1;
+  const target = afterList[idx];
+  return `
+    <div class="star-info">
+      <span class="star-count">次の★まであと <b>${dist}枚</b></span>
+      <span class="muted">（${target.pos}番目：${target.rawNo} ${target.name}）</span>
+    </div>`;
+}
+
+// startPos〜100番目までを描画（nextPosより前は薄く past-row にして横の数字を揃える）
+function buildCardRows(list, startPos, nextPos, onlyHigh) {
+  let rows = list.filter(x => x.pos >= startPos);
+  if (onlyHigh) {
+    rows = rows.filter(x => x.rarity === "ER" || x.rarity === "PR");
+  }
+
+  if (rows.length === 0) {
+    return `<span class="muted">該当するカードはありません。</span>`;
+  }
+
+  let html = `<table>
+    <thead><tr><th>位置</th><th>画像</th><th>No.</th><th>レア</th><th>カード名</th></tr></thead>
+    <tbody>`;
+  for (const c of rows) {
+    const isNext = nextPos !== null && c.pos === nextPos;
+    const isPast = nextPos !== null && c.pos < nextPos;
+    const caption = `${c.rawNo} ${c.name} (${c.rarity}${c.star ? "★" : ""})`.replace(/"/g, "&quot;");
+    const imgsHtml = c.nos.map(n => {
+      const url = getCardImageUrl(n, c.rarity, c.star);
+      return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
+    }).join("");
+    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""}">
+      <td>${c.pos}${isNext ? " (次)" : ""}</td>
+      <td>${imgsHtml}</td>
+      <td>${c.rawNo}</td>
+      <td>${getBadgeHtml(c)}</td>
+      <td>${c.name}</td>
+    </tr>`;
+  }
+  html += `</tbody></table>`;
+  return html;
+}
+
+function searchSingle(nums) {
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const hits = [];
+  for (const [pNo, list] of Object.entries(patterns)) {
+    for (let i = 0; i <= list.length - nums.length; i++) {
+      let ok = true;
+      for (let j = 0; j < nums.length; j++) {
+        if (!list[i + j].nos.includes(nums[j])) {
+          ok = false;
+          break;
         }
-        currentUserName = input;
-        
-        document.getElementById('setup-form').style.display = 'none';
-        document.getElementById('setup-display').style.display = 'flex';
-        document.getElementById('current-user-name').innerText = currentUserName;
-        
-        renderTimeline();
+      }
+      if (ok) {
+        hits.push({ pattern: pNo, startIdx: i, endIdx: i + nums.length - 1, list });
+      }
     }
+  }
+  return hits;
+}
 
-    function enableNameChange() {
-        document.getElementById('setup-form').style.display = 'block';
-        document.getElementById('setup-display').style.display = 'none';
-    }
+function searchMixPairs(nums) {
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const n = nums.length;
+  if (n < 2) return [];
+  const maxSplitLen = 14;
+  if (n > maxSplitLen) return { tooLong: true };
 
-    function switchView(viewMode) {
-        currentView = viewMode;
-        document.getElementById('btn-date-view').classList.toggle('active', viewMode === 'date');
-        document.getElementById('btn-cat-view').classList.toggle('active', viewMode === 'category');
-        renderTimeline();
-    }
-
-    function createCardHtml(trade) {
-        const effectiveMe = currentUserName || "あなた";
-        const isMe = trade.name === effectiveMe;
-        const isDone = trade.status === "done";
-        
-        let cardClass = `card ${trade.level}`;
-        if (isDone) cardClass += " success-done";
-
-        let headerRight = "";
-        let btnHtml = "";
-        let partnerHtml = "";
-
-        if (isDone) {
-            headerRight = `<span class="success-badge">SWAP成立</span>`;
-            btnHtml = `<button class="action-btn disabled" disabled>マッチング済み</button>`;
-            
-            if (trade.level === "avail") {
-                partnerHtml = `<div class="card-partner">依頼手: ${trade.partner}さん</div>`;
-            } else {
-                partnerHtml = `<div class="card-partner">引き受け手: ${trade.partner}さん</div>`;
-            }
-        } else {
-            let btnText = "";
-            if (isMe) {
-                btnText = "投稿を取り下げる";
-            } else if (trade.level === "avail") {
-                btnText = `${trade.name}さんにシフトをお願いする`;
-            } else {
-                btnText = `${trade.name}さんのシフトを代わる`;
-            }
-            btnHtml = `<button class="action-btn" onclick="handleAction(${trade.id}, ${isMe}, '${trade.level}')">${btnText}</button>`;
+  const matchCache = new Map();
+  function findContinuousMatches(pNo, sub) {
+    const key = pNo + "|" + sub.join(",");
+    if (matchCache.has(key)) return matchCache.get(key);
+    const list = patterns[pNo];
+    const res = [];
+    for (let i = 0; i <= list.length - sub.length; i++) {
+      let ok = true;
+      for (let j = 0; j < sub.length; j++) {
+        if (!list[i + j].nos.includes(sub[j])) {
+          ok = false;
+          break;
         }
+      }
+      if (ok) res.push(i);
+    }
+    matchCache.set(key, res);
+    return res;
+  }
 
-        return `
-            <div class="${cardClass}">
-                <div class="card-header">
-                    <div class="card-title">${trade.levelText}</div>
-                    ${headerRight}
-                </div>
-                <div class="card-body">
-                    <b>メンバー:</b> ${trade.name}さん<br>
-                    <b>日時:</b> ${trade.date} (${trade.time})<br>
-                    <b>ひと言:</b> <span class="card-reason">「${trade.reason}」</span>
-                    ${partnerHtml}
-                </div>
-                ${btnHtml}
+  const results = [];
+  const seen = new Set();
+  const totalMasks = 1 << n;
+
+  for (let mask = 0; mask < totalMasks; mask++) {
+    if ((mask & 1) !== 0) continue;
+    const seqA = [];
+    const seqB = [];
+    for (let i = 0; i < n; i++) {
+      if ((mask & (1 << i)) === 0) seqA.push(nums[i]);
+      else seqB.push(nums[i]);
+    }
+    if (seqA.length === 0 || seqB.length === 0) continue;
+
+    const hitsA = [];
+    const hitsB = [];
+    for (let p = 1; p <= 12; p++) {
+      for (const idx of findContinuousMatches(String(p), seqA)) {
+        hitsA.push({ pattern: p, startIdx: idx, endIdx: idx + seqA.length - 1, seq: seqA });
+      }
+      for (const idx of findContinuousMatches(String(p), seqB)) {
+        hitsB.push({ pattern: p, startIdx: idx, endIdx: idx + seqB.length - 1, seq: seqB });
+      }
+    }
+    if (hitsA.length === 0 || hitsB.length === 0) continue;
+
+    for (const a of hitsA) {
+      for (const b of hitsB) {
+        if (a.pattern === b.pattern) continue;
+        const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
+        const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
+        if (seen.has(key) || seen.has(revKey)) continue;
+        seen.add(key);
+        results.push({ a, b });
+      }
+    }
+  }
+  return results;
+}
+
+function openModal(src, caption) {
+  const modal = document.getElementById("imgModal");
+  document.getElementById("modalImg").src = src;
+  document.getElementById("modalCaption").textContent = caption || "";
+  modal.classList.add("open");
+}
+
+function closeModal() {
+  const modal = document.getElementById("imgModal");
+  modal.classList.remove("open");
+  document.getElementById("modalImg").src = "";
+}
+
+function renderResultsView() {
+  const panel = document.getElementById("resultPanel");
+  const onlyHigh = document.getElementById("onlyHigh").checked;
+  const nums = parseInput(document.getElementById("seqInput").value);
+
+  // 左右ミックス特定モード
+  if (currentSide === "mix") {
+    if (selectedIndex !== null && lastHits[selectedIndex]) {
+      const { a, b } = lastHits[selectedIndex];
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const nextA = listA[a.endIdx].pos + 1;
+      const nextB = listB[b.endIdx].pos + 1;
+      // 左右の位置番号を揃えるため、小さい方の3個前から表示
+      const alignStart = Math.max(1, Math.min(nextA, nextB) - 3);
+
+      panel.innerHTML = `
+        <div class="detail-bar">
+          <button class="sub" id="backToListBtn">← 候補一覧に戻る</button>
+          <span class="muted">${alignStart}番目〜（横の番号を揃えて表示）</span>
+        </div>
+        <div class="hit">
+          <div class="hit-head">
+            <span>選択中：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
+            <span>
+              <span class="chip">A: ${a.seq.join(" → ")}</span>
+              <span class="chip left">B: ${b.seq.join(" → ")}</span>
+            </span>
+          </div>
+          <div class="pair-grid">
+            <div class="pair-col main-col">
+              <div class="pair-col-title">
+                <span>パターン ${a.pattern}（次: ${nextA}番目）</span>
+              </div>
+              ${buildCardRows(listA, alignStart, nextA, onlyHigh)}
             </div>
-        `;
+            <div class="pair-col sub-col">
+              <div class="pair-col-title">
+                <span>パターン ${b.pattern}（次: ${nextB}番目）</span>
+              </div>
+              ${buildCardRows(listB, alignStart, nextB, onlyHigh)}
+            </div>
+          </div>
+        </div>`;
+      return;
     }
 
-    function renderTimeline() {
-        const timeline = document.getElementById('timeline');
-        timeline.innerHTML = '';
+    const showPairs = lastHits.slice(0, 30);
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（ペア）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    showPairs.forEach(({ a, b }, idx) => {
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      html += `<div class="hit clickable" data-hit-idx="${idx}">
+        <div class="hit-head">
+          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
+          <span class="select-note">タップして全件を見る →</span>
+        </div>
+        <div style="margin-bottom:6px;">
+          <span class="chip">A: ${a.seq.join(" → ")}</span>
+          <span class="chip left">B: ${b.seq.join(" → ")}</span>
+        </div>
+        <div class="pair-grid">
+          <div class="pair-col main-col">
+            <div class="muted" style="font-weight:700; margin-bottom:4px;">パターン ${a.pattern}（残り${afterA.length}枚）</div>
+            ${buildNextStarInfo(afterA)}
+          </div>
+          <div class="pair-col sub-col">
+            <div class="muted" style="font-weight:700; margin-bottom:4px;">パターン ${b.pattern}（残り${afterB.length}枚）</div>
+            ${buildNextStarInfo(afterB)}
+          </div>
+        </div>
+      </div>`;
+    });
+    panel.innerHTML = html;
+    return;
+  }
 
-        if(trades.length === 0) {
-            timeline.innerHTML = '<div style="text-align:center; color:#6c757d; padding:20px;">現在、募集中のシフトはありません。</div>';
-            return;
-        }
+  // 単体シリンダー詳細ビュー（左右どちらも 3個前 から開始して、横の番号を揃える）
+  if (selectedIndex !== null && lastHits[selectedIndex]) {
+    const h = lastHits[selectedIndex];
+    const startPos = h.list[h.startIdx].pos;
+    const endPos = h.list[h.endIdx].pos;
+    const nextPos = endPos + 1;
+    const alignStart = Math.max(1, nextPos - 3); // 15番目からなら 12番目から表示
+    const after = h.list.slice(h.endIdx + 1);
+    const pairNo = getPairPatternNo(h.pattern);
+    const pairList = pairNo ? window.AIKATSU_PATTERNS[String(pairNo)] : null;
+    const sideLabel = currentSide === "right" ? "右シリンダー" : "左シリンダー";
+    const pairLabel = currentSide === "right" ? "対配列（左想定）" : "対配列（右想定）";
 
-        if (currentView === 'date') {
-            let sortedTrades = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date));
-            sortedTrades.forEach(trade => {
-                timeline.innerHTML += createCardHtml(trade);
-            });
-        } else {
-            const categories = [
-                { type: 'pinch', label: '最優先：ピンチ！！！' },
-                { type: 'want', label: '要請：代わって欲しい！！' },
-                { type: 'yuru', label: '調整：余裕あったらお願い！' },
-                { type: 'avail', label: '立候補：自分いけます！' }
-            ];
+    panel.innerHTML = `
+      <div class="detail-bar">
+        <button class="sub" id="backToListBtn">← 候補一覧に戻る</button>
+        <span class="muted">${alignStart}番目〜（左右の位置番号を揃えて表示）</span>
+      </div>
+      <div class="pair-grid">
+        <div class="pair-col main-col">
+          <div class="pair-col-title">
+            <span>${sideLabel}：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
+            <span class="muted">残り ${after.length}枚</span>
+          </div>
+          ${buildCardRows(h.list, alignStart, nextPos, onlyHigh)}
+        </div>
+        <div class="pair-col sub-col">
+          <div class="pair-col-title">
+            <span>${pairLabel}：パターン ${pairNo || "-"}</span>
+            <span class="muted">${alignStart}番目〜</span>
+          </div>
+          ${pairList ? buildCardRows(pairList, alignStart, null, onlyHigh) : `<span class="muted">対配列データなし</span>`}
+        </div>
+      </div>`;
+    return;
+  }
 
-            categories.forEach(cat => {
-                let filtered = trades.filter(t => t.level === cat.type);
-                if (filtered.length > 0) {
-                    timeline.innerHTML += `<div class="category-heading">${cat.label}</div>`;
-                    filtered.forEach(trade => {
-                        timeline.innerHTML += createCardHtml(trade);
-                    });
-                }
-            });
-        }
+  // 単体シリンダー候補一覧（次の★まであと何枚かを表示）
+  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
+  lastHits.forEach((h, idx) => {
+    const startPos = h.list[h.startIdx].pos;
+    const endPos = h.list[h.endIdx].pos;
+    const after = h.list.slice(h.endIdx + 1);
+    const pairNo = getPairPatternNo(h.pattern);
+
+    html += `<div class="hit clickable" data-hit-idx="${idx}">
+      <div class="hit-head">
+        <span>パターン ${h.pattern}（${startPos}〜${endPos}番目 ／ 残り${after.length}枚）${pairNo ? ` <span class="muted">／ 対: パターン ${pairNo}</span>` : ""}</span>
+        <span class="select-note">タップして両方見る →</span>
+      </div>
+      ${buildNextStarInfo(after)}
+    </div>`;
+  });
+  panel.innerHTML = html;
+}
+
+function searchAndRender() {
+  const panel = document.getElementById("resultPanel");
+  const inputVal = document.getElementById("seqInput").value;
+  state[currentSide] = inputVal;
+  selectedIndex = null;
+  lastHits = [];
+
+  if (!window.AIKATSU_PATTERNS) {
+    panel.innerHTML = `<div class="muted">data.js が読み込まれていません。index.html と同じフォルダに data.js を配置してください。</div>`;
+    return;
+  }
+
+  const nums = parseInput(inputVal);
+  if (nums.length === 0) {
+    panel.innerHTML = `<div class="muted">番号を入力して「検索」を押してください。</div>`;
+    return;
+  }
+
+  if (currentSide === "mix") {
+    if (nums.length < 4) {
+      panel.innerHTML = `<div class="muted">左右ミックス特定は、誤ヒットを減らすため <b>4枚以上</b>（例: 6〜8枚）の入力をおすすめします。</div>`;
+      return;
     }
-
-    function addTrade() {
-        if (!currentUserName) {
-            alert("投稿する前に、画面上部で名前の登録を行ってください！");
-            return;
-        }
-
-        const date = document.getElementById('input-date').value;
-        const time = document.getElementById('input-time').value;
-        const reason = document.getElementById('input-reason').value;
-        const levelRadio = document.querySelector('input[name="level"]:checked').value;
-
-        if(!reason) {
-            alert("ひと言（理由や条件）は必ず入力してください！");
-            return;
-        }
-
-        let levelText = "";
-        if(levelRadio === 'pinch') levelText = "ピンチ！！！";
-        else if(levelRadio === 'want') levelText = "代わって欲しい！！";
-        else if(levelRadio === 'yuru') levelText = "余裕あったらお願い！";
-        else levelText = "自分いけます！";
-
-        const newTrade = {
-            id: Date.now(),
-            name: currentUserName,
-            date: date,
-            time: time,
-            reason: reason,
-            level: levelRadio,
-            levelText: levelText,
-            status: "open",
-            partner: null
-        };
-
-        trades.push(newTrade);
-        document.getElementById('input-reason').value = '';
-        renderTimeline();
+    const pairs = searchMixPairs(nums);
+    if (pairs && pairs.tooLong) {
+      panel.innerHTML = `<div class="muted">ミックス特定は計算負荷の関係で <b>最大14枚まで</b> 入力できます。直近の8〜12枚に絞って入力してください。</div>`;
+      return;
     }
-
-    function handleAction(id, isMe, level) {
-        if (!currentUserName) {
-            alert("アクションを実行する前に、画面上部で名前の登録を行ってください！");
-            return;
-        }
-
-        const targetIndex = trades.findIndex(t => t.id === id);
-        if(targetIndex === -1) return;
-
-        if(isMe) {
-            trades.splice(targetIndex, 1);
-            alert("投稿を取り下げました。");
-        } else {
-            const target = trades[targetIndex];
-            target.status = "done"; 
-            target.partner = currentUserName;
-            
-            if (level === "avail") {
-                alert(`${target.name}さんにこの日のシフトを依頼しました！`);
-            } else {
-                alert(`${target.name}さんのシフトを引き受けました！`);
-            }
-        }
-        renderTimeline();
+    if (pairs.length === 0) {
+      panel.innerHTML = `<div class="muted">2本の配列に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
+      return;
     }
+    lastHits = pairs;
+    if (lastHits.length === 1) selectedIndex = 0;
+    renderResultsView();
+    return;
+  }
 
-    renderTimeline();
+  const hits = searchSingle(nums);
+  if (hits.length === 0) {
+    panel.innerHTML = `<div class="muted">一致する配列が見つかりませんでした（入力: ${nums.join(" → ")}）</div>`;
+    return;
+  }
+  lastHits = hits;
+  if (lastHits.length === 1) selectedIndex = 0;
+  renderResultsView();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const searchBtn = document.getElementById("searchBtn");
+  const modeHint = document.getElementById("modeHint");
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      currentSide = tab.dataset.side;
+      document.getElementById("seqInput").value = state[currentSide] || "";
+
+      if (currentSide === "mix") {
+        searchBtn.textContent = "対の配列を特定";
+        searchBtn.classList.add("mix-btn");
+        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、対になる候補と「次の★まであと何枚」を表示します。";
+      } else {
+        searchBtn.textContent = "検索";
+        searchBtn.classList.remove("mix-btn");
+        modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
+      }
+      searchAndRender();
+    });
+  });
+
+  searchBtn.addEventListener("click", searchAndRender);
+  document.getElementById("onlyHigh").addEventListener("change", () => {
+    if (lastHits.length > 0) renderResultsView();
+  });
+  document.getElementById("seqInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") searchAndRender();
+  });
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    document.getElementById("seqInput").value = "";
+    state[currentSide] = "";
+    lastHits = [];
+    selectedIndex = null;
+    renderResultsView();
+  });
+
+  document.getElementById("resultPanel").addEventListener("click", e => {
+    if (e.target.id === "backToListBtn") {
+      selectedIndex = null;
+      renderResultsView();
+      return;
+    }
+    if (e.target.classList.contains("card-img")) {
+      openModal(e.target.src, e.target.dataset.caption);
+      return;
+    }
+    const hitCard = e.target.closest(".hit.clickable");
+    if (hitCard && hitCard.dataset.hitIdx !== undefined) {
+      selectedIndex = parseInt(hitCard.dataset.hitIdx, 10);
+      renderResultsView();
+    }
+  });
+
+  document.getElementById("imgModal").addEventListener("click", closeModal);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeModal();
+  });
+});
 </script>
-
 </body>
 </html>
