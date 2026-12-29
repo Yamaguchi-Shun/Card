@@ -55,6 +55,81 @@
     border-radius: 6px;
     background: #fff;
   }
+  .max-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .max-input-wrap input {
+    width: 56px;
+    padding: 4px 6px;
+    font-size: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .people-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0f766e;
+    background: #ccfbf1;
+    border-radius: 999px;
+  }
+  .mix-summary {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pos-people {
+    display: block;
+    font-size: 10px;
+    color: #0f766e;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  /* 保存スロットエリア */
+  .saved-bar {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+  }
+  .saved-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .saved-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .saved-chip:hover {
+    background: #e2e8f0;
+  }
+  .saved-chip .del-btn {
+    color: #64748b;
+    font-weight: 700;
+    padding: 0 2px;
+    cursor: pointer;
+  }
+  .saved-chip .del-btn:hover {
+    color: #ef4444;
+  }
   @media (max-width: 640px) {
     .pair-grid table tr,
     .pair-grid table td,
@@ -73,8 +148,7 @@
 
 <div class="panel">
   <div class="tabs">
-    <div class="tab active" data-side="right">右シリンダー</div>
-    <div class="tab" data-side="left">左シリンダー</div>
+    <div class="tab active" data-side="single">単体検索</div>
     <div class="tab" data-side="mix">左右ミックス特定</div>
     <div class="tab" data-side="all">全配列比較</div>
   </div>
@@ -83,9 +157,23 @@
     <button id="searchBtn">検索</button>
     <button class="sub" id="clearBtn">クリア</button>
     <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
+    <label class="muted max-input-wrap">
+      1人max
+      <input id="maxPerPerson" type="number" min="1" max="100" placeholder="枚">
+      枚
+    </label>
   </div>
   <div id="modeHint" class="muted" style="margin-top:6px;">
-    単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+    単体検索モード：候補に「次の★まであと何枚（＋左右2本目安・人数）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+  </div>
+
+  <!-- 別配列を保存して切り替え -->
+  <div class="saved-bar">
+    <div class="row" style="margin-top:0;">
+      <button class="sub" id="saveSlotBtn">＋ 今の検索を保存</button>
+      <span class="muted" style="font-size:12px;">別の台や反対側の配列も残しておきたい時に便利です</span>
+    </div>
+    <div id="savedList" class="saved-list"></div>
   </div>
 </div>
 
@@ -102,16 +190,24 @@
 </div>
 
 <script>
-const STORAGE_KEY = "aikatsu_encore2_state_v1";
+const STORAGE_KEY = "aikatsu_encore2_state_v2";
+const SLOTS_KEY = "aikatsu_encore2_saved_slots_v1";
 
-const state = { right: "", left: "", mix: "", all: "" };
-let currentSide = "right";
+const state = { single: "", mix: "", all: "" };
+let currentSide = "single";
 let lastHits = [];
 let selectedIndex = null;
 let allMainPattern = 1;
 let allPairPattern = 2;
+let savedSlots = [];
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
+
+// 1人あたりの最大購入枚数を取得（未入力や0以下は null）
+function getMaxPerPerson() {
+  const val = parseInt(document.getElementById("maxPerPerson").value, 10);
+  return (!isNaN(val) && val > 0) ? val : null;
+}
 
 // 状態保存
 function saveAppState() {
@@ -122,12 +218,11 @@ function saveAppState() {
       selectedIndex,
       allMainPattern,
       allPairPattern,
-      onlyHigh: document.getElementById("onlyHigh").checked
+      onlyHigh: document.getElementById("onlyHigh").checked,
+      maxPerPerson: document.getElementById("maxPerPerson").value
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch (e) {
-    // プライベートモード等で保存できない場合は無視
-  }
+  } catch (e) {}
 }
 
 // 状態復元
@@ -137,12 +232,11 @@ function loadAppState() {
     if (!raw) return false;
     const saved = JSON.parse(raw);
     if (saved.state) {
-      state.right = saved.state.right || "";
-      state.left = saved.state.left || "";
+      state.single = saved.state.single || "";
       state.mix = saved.state.mix || "";
       state.all = saved.state.all || "";
     }
-    if (["right", "left", "mix", "all"].includes(saved.currentSide)) {
+    if (["single", "mix", "all"].includes(saved.currentSide)) {
       currentSide = saved.currentSide;
     }
     if (typeof saved.allMainPattern === "number" && saved.allMainPattern >= 1 && saved.allMainPattern <= 12) {
@@ -155,10 +249,79 @@ function loadAppState() {
       selectedIndex = saved.selectedIndex;
     }
     document.getElementById("onlyHigh").checked = !!saved.onlyHigh;
+    if (saved.maxPerPerson !== undefined) {
+      document.getElementById("maxPerPerson").value = saved.maxPerPerson;
+    }
     return true;
   } catch (e) {
     return false;
   }
+}
+
+// 保存スロット読み込み・保存・描画
+function loadSavedSlots() {
+  try {
+    const raw = localStorage.getItem(SLOTS_KEY);
+    savedSlots = raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    savedSlots = [];
+  }
+}
+
+function persistSavedSlots() {
+  try {
+    localStorage.setItem(SLOTS_KEY, JSON.stringify(savedSlots));
+  } catch (e) {}
+}
+
+function getTabLabel(side) {
+  if (side === "mix") return "ミックス";
+  if (side === "all") return "全配列";
+  return "単体";
+}
+
+function renderSavedSlots() {
+  const container = document.getElementById("savedList");
+  if (!savedSlots || savedSlots.length === 0) {
+    container.innerHTML = `<span class="muted" style="font-size:12px;">保存された配列はありません。</span>`;
+    return;
+  }
+  container.innerHTML = savedSlots.map((slot, idx) => `
+    <span class="saved-chip" data-slot-idx="${idx}" title="タップしてこの配列を復元">
+      <span>[${getTabLabel(slot.side)}] ${slot.label}</span>
+      <span class="del-btn" data-del-idx="${idx}" title="削除">×</span>
+    </span>
+  `).join("");
+}
+
+function addCurrentToSlots() {
+  const inputVal = document.getElementById("seqInput").value.trim();
+  const nums = parseInput(inputVal);
+  let defaultName = "";
+  if (currentSide === "all") {
+    defaultName = `P${allMainPattern}＆P${allPairPattern}${nums.length ? " (" + nums.join(",") + ")" : ""}`;
+  } else if (nums.length > 0) {
+    defaultName = nums.join(" ");
+  } else {
+    alert("保存する番号を入力してから押してください。");
+    return;
+  }
+
+  const label = prompt("保存する名前（例：台1・右、左シリンダー など）", defaultName);
+  if (label === null) return;
+
+  savedSlots.unshift({
+    label: (label.trim() || defaultName),
+    side: currentSide,
+    input: inputVal,
+    selectedIndex,
+    allMainPattern,
+    allPairPattern,
+    maxPerPerson: document.getElementById("maxPerPerson").value
+  });
+  if (savedSlots.length > 20) savedSlots.pop();
+  persistSavedSlots();
+  renderSavedSlots();
 }
 
 // 1⇄2, 3⇄4, 5⇄6, 7⇄8, 9⇄10, 11⇄12
@@ -194,7 +357,7 @@ function buildPatternOptions(selectedNo) {
   return opts;
 }
 
-// 残りカードの中から、次の★（パラレル）まであと何枚か計算して表示HTMLを返す
+// 残りカードの中から、次の★（パラレル）まであと何枚（＋左右2本・人数目安）か計算
 function buildNextStarInfo(afterList) {
   const idx = afterList.findIndex(c => c.star);
   if (idx === -1) {
@@ -202,11 +365,51 @@ function buildNextStarInfo(afterList) {
   }
   const dist = idx + 1;
   const target = afterList[idx];
+  const maxPer = getMaxPerPerson();
+
+  let peopleHtml = "";
+  if (maxPer) {
+    const minPeople = Math.ceil(dist / maxPer);
+    const avgPeople = Math.ceil((dist * 2) / maxPer);
+    const label = minPeople === avgPeople
+      ? `約${avgPeople}人`
+      : `${minPeople}〜${avgPeople}人`;
+    peopleHtml = `<span class="people-badge">目安 ${label}（max${maxPer}枚・左右2本）</span>`;
+  }
+
   return `
     <div class="star-info">
-      <span class="star-count">次の★まであと <b>${dist}枚</b></span>
+      <span class="star-count">次の★まで片側あと <b>${dist}枚</b>（左右合計目安: 約${dist * 2}枚）</span>${peopleHtml}
       <span class="muted">（${target.pos}番目：${target.rawNo} ${target.name}）</span>
     </div>`;
+}
+
+// 左右ミックス特定用：AとB両方の現在位置から「どちらか先に★が来るまで」の合計枚数・人数目安を算出
+function buildMixStarSummary(afterA, afterB, patternA, patternB) {
+  const idxA = afterA.findIndex(c => c.star);
+  const idxB = afterB.findIndex(c => c.star);
+  if (idxA === -1 && idxB === -1) {
+    return `<div class="mix-summary">★パラレル：左右どちらも残り配列になし</div>`;
+  }
+
+  const distA = idxA === -1 ? Infinity : idxA + 1;
+  const distB = idxB === -1 ? Infinity : idxB + 1;
+  const minDist = Math.min(distA, distB);
+  const nearLabel = distA <= distB ? `パターン${patternA}` : `パターン${patternB}`;
+  const estTotal = minDist * 2;
+  const maxPer = getMaxPerPerson();
+
+  let peopleHtml = "";
+  if (maxPer) {
+    const minP = Math.ceil(minDist / maxPer);
+    const avgP = Math.ceil(estTotal / maxPer);
+    const pText = minP === avgP ? `約${avgP}人` : `${minP}〜${avgP}人`;
+    peopleHtml = `<span class="people-badge">あと ${pText}（max${maxPer}枚）</span>`;
+  }
+
+  return `<div class="mix-summary">
+    早い方の★（${nearLabel}）まで：最短 <b>${minDist}枚</b> ／ 左右合計目安 <b>約${estTotal}枚</b>${peopleHtml}
+  </div>`;
 }
 
 // startPos〜100番目までを描画（matchNums を渡すと該当番号の行を黄色ハイライト）
@@ -220,6 +423,7 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
     return `<span class="muted">該当するカードはありません。</span>`;
   }
 
+  const maxPer = getMaxPerPerson();
   const matchSet = new Set(matchNums);
   let html = `<table>
     <thead><tr><th>位置</th><th>画像</th><th>No.</th><th>レア</th><th>カード名</th></tr></thead>
@@ -233,8 +437,18 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
       const url = getCardImageUrl(n, c.rarity, c.star);
       return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
     }).join("");
+
+    // max設定時、nextPos以降なら「あと何人目か（左右2本＝2倍換算の目安）」を位置の下に表示
+    let posSub = "";
+    if (maxPer && nextPos !== null && c.pos >= nextPos) {
+      const distFromNext = c.pos - nextPos + 1;
+      const minP = Math.ceil(distFromNext / maxPer);
+      const avgP = Math.ceil((distFromNext * 2) / maxPer);
+      posSub = `<span class="pos-people">${minP === avgP ? avgP : minP + "〜" + avgP}人目</span>`;
+    }
+
     html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""}">
-      <td>${c.pos}${isNext ? " (次)" : ""}</td>
+      <td>${c.pos}${isNext ? " (次)" : ""}${posSub}</td>
       <td><div class="img-cell">${imgsHtml}</div></td>
       <td class="ellipsis-cell" title="${c.rawNo}">${c.rawNo}</td>
       <td>${getBadgeHtml(c)}</td>
@@ -360,7 +574,6 @@ function renderAllPatternsView() {
     return;
   }
 
-  // 入力欄の番号を使って、表示中の左右の配列から一致するカードを検索＆ハイライト
   const searchNums = parseInput(document.getElementById("seqInput").value);
   let statusText = "1〜100番目を横揃え表示中（上の入力欄で番号を入れると該当箇所を黄色でハイライトします）";
   if (searchNums.length > 0) {
@@ -410,6 +623,8 @@ function renderResultsView() {
       const { a, b } = lastHits[selectedIndex];
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
       const nextA = listA[a.endIdx].pos + 1;
       const nextB = listB[b.endIdx].pos + 1;
       const alignStart = Math.max(1, Math.min(nextA, nextB) - 3);
@@ -427,6 +642,7 @@ function renderResultsView() {
               <span class="chip left">B: ${b.seq.join(" → ")}</span>
             </span>
           </div>
+          ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
           <div class="pair-grid">
             <div class="pair-col main-col">
               <div class="pair-col-title">
@@ -462,6 +678,7 @@ function renderResultsView() {
           <span class="chip">A: ${a.seq.join(" → ")}</span>
           <span class="chip left">B: ${b.seq.join(" → ")}</span>
         </div>
+        ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
         <div class="pair-grid">
           <div class="pair-col main-col">
             <div class="muted" style="font-weight:700; margin-bottom:4px;">パターン ${a.pattern}（残り${afterA.length}枚）</div>
@@ -478,7 +695,7 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー詳細ビュー
+  // 単体検索詳細ビュー
   if (selectedIndex !== null && lastHits[selectedIndex]) {
     const h = lastHits[selectedIndex];
     const startPos = h.list[h.startIdx].pos;
@@ -488,8 +705,6 @@ function renderResultsView() {
     const after = h.list.slice(h.endIdx + 1);
     const pairNo = getPairPatternNo(h.pattern);
     const pairList = pairNo ? window.AIKATSU_PATTERNS[String(pairNo)] : null;
-    const sideLabel = currentSide === "right" ? "右シリンダー" : "左シリンダー";
-    const pairLabel = currentSide === "right" ? "対配列（左想定）" : "対配列（右想定）";
 
     panel.innerHTML = `
       <div class="detail-bar">
@@ -499,14 +714,14 @@ function renderResultsView() {
       <div class="pair-grid">
         <div class="pair-col main-col">
           <div class="pair-col-title">
-            <span>${sideLabel}：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
+            <span>確定配列：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
             <span class="muted">残り ${after.length}枚</span>
           </div>
           ${buildCardRows(h.list, alignStart, nextPos, onlyHigh)}
         </div>
         <div class="pair-col sub-col">
           <div class="pair-col-title">
-            <span>${pairLabel}：パターン ${pairNo || "-"}</span>
+            <span>対配列：パターン ${pairNo || "-"}</span>
             <span class="muted">${alignStart}番目〜</span>
           </div>
           ${pairList ? buildCardRows(pairList, alignStart, null, onlyHigh) : `<span class="muted">対配列データなし</span>`}
@@ -515,7 +730,7 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー候補一覧
+  // 単体検索候補一覧
   let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
   lastHits.forEach((h, idx) => {
     const startPos = h.list[h.startIdx].pos;
@@ -548,7 +763,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
+    modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「早い方の★まであと何枚・何人」を表示します。";
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
@@ -558,7 +773,7 @@ function applyTabUI() {
     searchBtn.textContent = "検索";
     searchBtn.classList.remove("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
+    modeHint.textContent = "単体検索モード：候補に「次の★まであと何枚（＋左右2本目安・人数）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
   }
 }
 
@@ -575,7 +790,7 @@ function searchAndRender(keepSelected = false) {
     return;
   }
 
-  // 全配列比較モード（下の配列から番号を検索してハイライト）
+  // 全配列比較モード
   if (currentSide === "all") {
     renderAllPatternsView();
     return;
@@ -628,8 +843,11 @@ function searchAndRender(keepSelected = false) {
 document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
   const seqInput = document.getElementById("seqInput");
+  const maxPerPerson = document.getElementById("maxPerPerson");
 
-  // 起動時に前回の状態を復元
+  // 起動時に前回の状態・保存スロットを復元
+  loadSavedSlots();
+  renderSavedSlots();
   const restored = loadAppState();
   applyTabUI();
   if (restored) {
@@ -649,6 +867,10 @@ document.addEventListener("DOMContentLoaded", () => {
     saveAppState();
     if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
+  maxPerPerson.addEventListener("input", () => {
+    saveAppState();
+    if (lastHits.length > 0) renderResultsView();
+  });
   seqInput.addEventListener("input", () => {
     state[currentSide] = seqInput.value;
     saveAppState();
@@ -666,6 +888,35 @@ document.addEventListener("DOMContentLoaded", () => {
       renderAllPatternsView();
     } else {
       renderResultsView();
+    }
+  });
+
+  // 保存スロットの追加・復元・削除
+  document.getElementById("saveSlotBtn").addEventListener("click", addCurrentToSlots);
+  document.getElementById("savedList").addEventListener("click", e => {
+    const delBtn = e.target.closest(".del-btn");
+    if (delBtn && delBtn.dataset.delIdx !== undefined) {
+      e.stopPropagation();
+      const idx = parseInt(delBtn.dataset.delIdx, 10);
+      savedSlots.splice(idx, 1);
+      persistSavedSlots();
+      renderSavedSlots();
+      return;
+    }
+    const chip = e.target.closest(".saved-chip");
+    if (chip && chip.dataset.slotIdx !== undefined) {
+      const slot = savedSlots[parseInt(chip.dataset.slotIdx, 10)];
+      if (!slot) return;
+      currentSide = slot.side;
+      state[currentSide] = slot.input || "";
+      allMainPattern = slot.allMainPattern || 1;
+      allPairPattern = slot.allPairPattern || 2;
+      selectedIndex = typeof slot.selectedIndex === "number" ? slot.selectedIndex : null;
+      if (slot.maxPerPerson !== undefined) {
+        maxPerPerson.value = slot.maxPerPerson;
+      }
+      applyTabUI();
+      searchAndRender(true);
     }
   });
 
