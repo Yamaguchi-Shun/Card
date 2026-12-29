@@ -596,32 +596,32 @@ function renderAllPatternsView() {
     statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${hitsA.length}件</b>・パターン ${allPairPattern}: <b>${hitsB.length}件</b> を黄色でハイライト中`;
 
     // ヒットした各位置から「次の★まで」を表示するヘルパー
-    const buildAllStarText = (list, hits) => {
+    const buildAllStarText = (list, hits, pNo) => {
       if (hits.length === 0) return "";
       return hits.map(h => {
         const after = list.filter(x => x.pos > h.pos);
         return `<div style="margin-top:4px;">
-          <div class="muted" style="font-size:12px;"><b>${h.pos}番目</b>（${h.rawNo}）から：</div>
+          <div class="muted" style="font-size:12px;"><b>パターン${pNo}・${h.pos}番目</b>（${h.rawNo}）から：</div>
           ${buildNextStarInfo(after)}
         </div>`;
       }).join("");
     };
 
-    starSummaryA = buildAllStarText(listA, hitsA);
-    starSummaryB = listB ? buildAllStarText(listB, hitsB) : "";
+    starSummaryA = buildAllStarText(listA, hitsA, allMainPattern);
+    starSummaryB = listB ? buildAllStarText(listB, hitsB, allPairPattern) : "";
   }
 
   panel.innerHTML = `
     <div class="detail-bar">
       <span class="muted">${statusText}</span>
     </div>
+    ${(starSummaryA || starSummaryB) ? `<div style="margin-bottom:10px;">${starSummaryA}${starSummaryB}</div>` : ""}
     <div class="pair-grid">
       <div class="pair-col main-col">
         <div class="pair-col-title">
           <span>パターン ${allMainPattern}（1〜100）</span>
           <select id="allMainSelect" class="pair-select">${buildPatternOptions(allMainPattern)}</select>
         </div>
-        ${starSummaryA ? `<div style="margin-bottom:8px;">${starSummaryA}</div>` : ""}
         ${buildCardRows(listA, 1, null, onlyHigh, searchNums)}
       </div>
       <div class="pair-col sub-col">
@@ -629,7 +629,6 @@ function renderAllPatternsView() {
           <span>対配列：パターン ${allPairPattern}（1〜100）</span>
           <select id="allPairSelect" class="pair-select">${buildPatternOptions(allPairPattern)}</select>
         </div>
-        ${starSummaryB ? `<div style="margin-bottom:8px;">${starSummaryB}</div>` : ""}
         ${listB ? buildCardRows(listB, 1, null, onlyHigh, searchNums) : `<span class="muted">対配列データなし</span>`}
       </div>
     </div>`;
