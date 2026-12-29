@@ -168,7 +168,7 @@
     </label>
   </div>
   <div id="modeHint" class="muted" style="margin-top:6px;">
-    単体検索モード：候補に「次の★まであと何枚（＋左右2本目安・人数）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+    単体検索モード：候補に「次の★まであと何枚（＋左右差最大5枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
   </div>
 
   <!-- 別配列を保存して切り替え -->
@@ -196,6 +196,7 @@
 <script>
 const STORAGE_KEY = "aikatsu_encore2_state_v2";
 const SLOTS_KEY = "aikatsu_encore2_saved_slots_v1";
+const MAX_DIFF = 5; // 左右の進み具合の最大差
 
 const state = { single: "", mix: "", all: "" };
 let currentSide = "single";
@@ -361,7 +362,7 @@ function buildPatternOptions(selectedNo) {
   return opts;
 }
 
-// 残りカードの中から、次の★（パラレル）まであと何枚（＋左右2本・人数目安）か計算
+// 残りカードの中から、次の★（パラレル）まであと何枚（＋左右差最大5枚での人数目安）か計算
 function buildNextStarInfo(afterList) {
   const idx = afterList.findIndex(c => c.star);
   if (idx === -1) {
@@ -373,11 +374,12 @@ function buildNextStarInfo(afterList) {
 
   let peopleHtml = "";
   if (maxPer) {
-    const minPeople = Math.ceil(dist / maxPer);
-    const avgPeople = Math.ceil((dist * 2) / maxPer);
-    const label = minPeople === avgPeople
-      ? `約${avgPeople}人`
-      : `${minPeople}〜${avgPeople}人`;
+    // 左右の差は最大5枚までなので、反対側の進行は (dist-5) 〜 (dist+5) 枚
+    const minTotal = dist + Math.max(0, dist - MAX_DIFF);
+    const maxTotal = dist + (dist + MAX_DIFF);
+    const minP = Math.ceil(minTotal / maxPer);
+    const maxP = Math.ceil(maxTotal / maxPer);
+    const label = minP === maxP ? `約${minP}人` : `${minP}〜${maxP}人`;
     peopleHtml = `<span class="people-badge">目安 ${label}（max${maxPer}枚・左右2本）</span>`;
   }
 
@@ -400,19 +402,20 @@ function buildMixStarSummary(afterA, afterB, patternA, patternB) {
   const distB = idxB === -1 ? Infinity : idxB + 1;
   const minDist = Math.min(distA, distB);
   const nearLabel = distA <= distB ? `パターン${patternA}` : `パターン${patternB}`;
-  const estTotal = minDist * 2;
+  const minTotal = minDist + Math.max(0, minDist - MAX_DIFF);
+  const maxTotal = minDist + (minDist + MAX_DIFF);
   const maxPer = getMaxPerPerson();
 
   let peopleHtml = "";
   if (maxPer) {
-    const minP = Math.ceil(minDist / maxPer);
-    const avgP = Math.ceil(estTotal / maxPer);
-    const pText = minP === avgP ? `約${avgP}人` : `${minP}〜${avgP}人`;
+    const minP = Math.ceil(minTotal / maxPer);
+    const maxP = Math.ceil(maxTotal / maxPer);
+    const pText = minP === maxP ? `約${minP}人` : `${minP}〜${maxP}人`;
     peopleHtml = `<span class="people-badge">あと ${pText}（max${maxPer}枚）</span>`;
   }
 
   return `<div class="mix-summary">
-    早い方の★（${nearLabel}）まで：最短 <b>${minDist}枚</b> ／ 左右合計目安 <b>約${estTotal}枚</b>${peopleHtml}
+    早い方の★（${nearLabel}）まで：片側 <b>${minDist}枚</b> ／ 左右合計目安 <b>${minTotal}〜${maxTotal}枚</b>${peopleHtml}
   </div>`;
 }
 
@@ -442,13 +445,15 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
       return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
     }).join("");
 
-    // max設定時、nextPos以降なら「あと何人目か（左右2本＝2倍換算の目安）」を位置の下に表示
+    // max設定時、nextPos以降なら「あと何人目か（左右差最大5枚）」を位置の下に表示
     let posSub = "";
     if (maxPer && nextPos !== null && c.pos >= nextPos) {
       const distFromNext = c.pos - nextPos + 1;
-      const minP = Math.ceil(distFromNext / maxPer);
-      const avgP = Math.ceil((distFromNext * 2) / maxPer);
-      posSub = `<span class="pos-people">${minP === avgP ? avgP : minP + "〜" + avgP}人目</span>`;
+      const minTotal = distFromNext + Math.max(0, distFromNext - MAX_DIFF);
+      const maxTotal = distFromNext + (distFromNext + MAX_DIFF);
+      const minP = Math.ceil(minTotal / maxPer);
+      const maxP = Math.ceil(maxTotal / maxPer);
+      posSub = `<span class="pos-people">${minP === maxP ? minP : minP + "〜" + maxP}人目</span>`;
     }
 
     html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""} ${c.star ? "star-row" : ""}">
@@ -539,8 +544,8 @@ function searchMixPairs(nums) {
     for (const a of hitsA) {
       for (const b of hitsB) {
         if (a.pattern === b.pattern) continue;
-        // 左右の位置の差が 5 枚以内のものだけ残す
-        if (Math.abs(a.endIdx - b.endIdx) > 5) continue;
+        // 左右の位置の差が MAX_DIFF（5枚）以内のものだけ残す
+        if (Math.abs(a.endIdx - b.endIdx) > MAX_DIFF) continue;
 
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
         const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
@@ -666,7 +671,7 @@ function renderResultsView() {
     }
 
     const showPairs = lastHits.slice(0, 30);
-    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差5枚以内）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差${MAX_DIFF}枚以内）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
     showPairs.forEach(({ a, b }, idx) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
@@ -767,7 +772,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「早い方の★まであと何枚・何人」を表示します。";
+    modeHint.textContent = `左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まであと何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
@@ -777,7 +782,7 @@ function applyTabUI() {
     searchBtn.textContent = "検索";
     searchBtn.classList.remove("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = "単体検索モード：候補に「次の★まであと何枚（＋左右2本目安・人数）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
+    modeHint.textContent = `単体検索モード：候補に「次の★まであと何枚（＋左右差最大${MAX_DIFF}枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。`;
   }
 }
 
@@ -817,7 +822,7 @@ function searchAndRender(keepSelected = false) {
       return;
     }
     if (pairs.length === 0) {
-      panel.innerHTML = `<div class="muted">2本の配列（位置差5枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
+      panel.innerHTML = `<div class="muted">2本の配列（位置差${MAX_DIFF}枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
       return;
     }
     lastHits = pairs;
