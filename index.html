@@ -720,7 +720,8 @@ function renderResultsView() {
         <button class="sub" id="backToListBtn">← 候補一覧に戻る</button>
         <span class="muted">${alignStart}番目〜（左右の位置番号を揃えて表示）</span>
       </div>
-      <div class="pair-grid">
+      ${buildNextStarInfo(after)}
+      <div class="pair-grid" style="margin-top:8px;">
         <div class="pair-col main-col">
           <div class="pair-col-title">
             <span>確定配列：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
