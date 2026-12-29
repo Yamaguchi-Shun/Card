@@ -1,8 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アイカツ！アンコール 2弾 配列検索ツール</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./data.js"></script>
+<style>
+  /* 左右のテーブルの段が絶対にズレないように高さを固定 */
+  .pair-grid table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .pair-grid table tr {
+    height: 64px;
+  }
+  .pair-grid table td {
+    height: 64px;
+    vertical-align: middle;
+    overflow: hidden;
+  }
+  /* 画像セルをflexで横一列に固定（縦に折り返さない） */
+  .pair-grid .img-cell {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: nowrap;
+    height: 64px;
+    overflow-x: auto;
+  }
+  .pair-grid .img-cell .card-img {
+    height: 50px;
+    width: auto;
+    flex-shrink: 0;
+  }
+  /* カード名・No.が2行以上になって行が伸びるのを防ぐ */
+  .pair-grid .ellipsis-cell {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pair-grid table tr.past-row {
+    opacity: 0.55;
+    background: #f8fafc;
+  }
+  .pair-select {
+    font-size: 14px;
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+  }
+  @media (max-width: 640px) {
+    .pair-grid table tr,
+    .pair-grid table td,
+    .pair-grid .img-cell {
+      height: 50px;
+    }
+    .pair-grid .img-cell .card-img {
+      height: 38px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>アイカツ！アンコール 2弾 配列検索ツール</h1>
+
+<div class="panel">
+  <div class="tabs">
+    <div class="tab active" data-side="right">右シリンダー</div>
+    <div class="tab" data-side="left">左シリンダー</div>
+    <div class="tab" data-side="mix">左右ミックス特定</div>
+    <div class="tab" data-side="all">全配列比較</div>
+  </div>
+  <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
+  <div class="row">
+    <button id="searchBtn">検索</button>
+    <button class="sub" id="clearBtn">クリア</button>
+    <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
+  </div>
+  <div id="modeHint" class="muted" style="margin-top:6px;">
+    単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+  </div>
+</div>
+
+<div class="panel" id="resultPanel">
+  <div class="muted">番号を入力して「検索」を押してください。</div>
+</div>
+
+<!-- 拡大表示用モーダル -->
+<div id="imgModal" class="modal-overlay">
+  <div class="modal-content">
+    <img id="modalImg" src="" alt="">
+    <div id="modalCaption" class="modal-caption"></div>
+  </div>
+</div>
+
 <script>
-const state = { right: "", left: "", mix: "" };
+const state = { right: "", left: "", mix: "", all: "" };
 let currentSide = "right";
 let lastHits = [];
 let selectedIndex = null;
+let allMainPattern = 1;
+let allPairPattern = 2;
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
@@ -29,6 +130,14 @@ function getBadgeHtml(item) {
 
 function parseInput(str) {
   return (str.match(/\d+/g) || []).map(n => parseInt(n, 10));
+}
+
+function buildPatternOptions(selectedNo) {
+  let opts = "";
+  for (let i = 1; i <= 12; i++) {
+    opts += `<option value="${i}" ${i === selectedNo ? "selected" : ""}>パターン ${i}</option>`;
+  }
+  return opts;
 }
 
 // 残りカードの中から、次の★（パラレル）まであと何枚か計算して表示HTMLを返す
@@ -183,9 +292,50 @@ function closeModal() {
   document.getElementById("modalImg").src = "";
 }
 
+function renderAllPatternsView() {
+  const panel = document.getElementById("resultPanel");
+  const onlyHigh = document.getElementById("onlyHigh").checked;
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const listA = patterns[String(allMainPattern)];
+  const listB = patterns[String(allPairPattern)];
+
+  if (!listA) {
+    panel.innerHTML = `<div class="muted">data.js が読み込まれていないか、該当するパターン（1〜12）がありません。</div>`;
+    return;
+  }
+
+  panel.innerHTML = `
+    <div class="detail-bar">
+      <span class="muted">1〜100番目を横揃え表示中（右側のプルダウンで対配列を自由に変更できます）</span>
+    </div>
+    <div class="pair-grid">
+      <div class="pair-col main-col">
+        <div class="pair-col-title">
+          <span>パターン ${allMainPattern}（1〜100）</span>
+          <select id="allMainSelect" class="pair-select">${buildPatternOptions(allMainPattern)}</select>
+        </div>
+        ${buildCardRows(listA, 1, null, onlyHigh)}
+      </div>
+      <div class="pair-col sub-col">
+        <div class="pair-col-title">
+          <span>対配列：パターン ${allPairPattern}（1〜100）</span>
+          <select id="allPairSelect" class="pair-select">${buildPatternOptions(allPairPattern)}</select>
+        </div>
+        ${listB ? buildCardRows(listB, 1, null, onlyHigh) : `<span class="muted">対配列データなし</span>`}
+      </div>
+    </div>`;
+}
+
 function renderResultsView() {
   const panel = document.getElementById("resultPanel");
   const onlyHigh = document.getElementById("onlyHigh").checked;
+
+  // 全配列比較モード
+  if (currentSide === "all") {
+    renderAllPatternsView();
+    return;
+  }
+
   const nums = parseInput(document.getElementById("seqInput").value);
 
   // 左右ミックス特定モード
@@ -196,7 +346,6 @@ function renderResultsView() {
       const listB = window.AIKATSU_PATTERNS[b.pattern];
       const nextA = listA[a.endIdx].pos + 1;
       const nextB = listB[b.endIdx].pos + 1;
-      // 左右の位置番号を揃えるため、小さい方の3個前から表示
       const alignStart = Math.max(1, Math.min(nextA, nextB) - 3);
 
       panel.innerHTML = `
@@ -263,13 +412,13 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー詳細ビュー（左右どちらも 3個前 から開始して、横の番号を揃える）
+  // 単体シリンダー詳細ビュー
   if (selectedIndex !== null && lastHits[selectedIndex]) {
     const h = lastHits[selectedIndex];
     const startPos = h.list[h.startIdx].pos;
     const endPos = h.list[h.endIdx].pos;
     const nextPos = endPos + 1;
-    const alignStart = Math.max(1, nextPos - 3); // 15番目からなら 12番目から表示
+    const alignStart = Math.max(1, nextPos - 3);
     const after = h.list.slice(h.endIdx + 1);
     const pairNo = getPairPatternNo(h.pattern);
     const pairList = pairNo ? window.AIKATSU_PATTERNS[String(pairNo)] : null;
@@ -300,7 +449,7 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー候補一覧（次の★まであと何枚かを表示）
+  // 単体シリンダー候補一覧
   let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
   lastHits.forEach((h, idx) => {
     const startPos = h.list[h.startIdx].pos;
@@ -328,6 +477,17 @@ function searchAndRender() {
 
   if (!window.AIKATSU_PATTERNS) {
     panel.innerHTML = `<div class="muted">data.js が読み込まれていません。index.html と同じフォルダに data.js を配置してください。</div>`;
+    return;
+  }
+
+  // 全配列比較モード
+  if (currentSide === "all") {
+    const nums = parseInput(inputVal);
+    if (nums.length > 0 && nums[0] >= 1 && nums[0] <= 12) {
+      allMainPattern = nums[0];
+      allPairPattern = getPairPatternNo(allMainPattern);
+    }
+    renderAllPatternsView();
     return;
   }
 
@@ -370,21 +530,29 @@ function searchAndRender() {
 document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
   const modeHint = document.getElementById("modeHint");
+  const seqInput = document.getElementById("seqInput");
 
   document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
       tab.classList.add("active");
       currentSide = tab.dataset.side;
-      document.getElementById("seqInput").value = state[currentSide] || "";
+      seqInput.value = state[currentSide] || "";
 
       if (currentSide === "mix") {
         searchBtn.textContent = "対の配列を特定";
         searchBtn.classList.add("mix-btn");
+        seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
         modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
+      } else if (currentSide === "all") {
+        searchBtn.textContent = "配列を表示";
+        searchBtn.classList.remove("mix-btn");
+        seqInput.placeholder = "見たいパターン番号を入力（1〜12）";
+        modeHint.textContent = "全配列比較モード：指定したパターンの1〜100番目と対配列を並べて表示します。右側のプルダウンで対配列を自由に変更できます。";
       } else {
         searchBtn.textContent = "検索";
         searchBtn.classList.remove("mix-btn");
+        seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
         modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
       }
       searchAndRender();
@@ -393,17 +561,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   searchBtn.addEventListener("click", searchAndRender);
   document.getElementById("onlyHigh").addEventListener("change", () => {
-    if (lastHits.length > 0) renderResultsView();
+    if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
-  document.getElementById("seqInput").addEventListener("keydown", e => {
+  seqInput.addEventListener("keydown", e => {
     if (e.key === "Enter") searchAndRender();
   });
   document.getElementById("clearBtn").addEventListener("click", () => {
-    document.getElementById("seqInput").value = "";
+    seqInput.value = "";
     state[currentSide] = "";
     lastHits = [];
     selectedIndex = null;
-    renderResultsView();
+    if (currentSide === "all") {
+      allMainPattern = 1;
+      allPairPattern = 2;
+      renderAllPatternsView();
+    } else {
+      renderResultsView();
+    }
+  });
+
+  document.getElementById("resultPanel").addEventListener("change", e => {
+    if (e.target.id === "allMainSelect") {
+      allMainPattern = parseInt(e.target.value, 10);
+      allPairPattern = getPairPatternNo(allMainPattern);
+      seqInput.value = String(allMainPattern);
+      state.all = seqInput.value;
+      renderAllPatternsView();
+    } else if (e.target.id === "allPairSelect") {
+      allPairPattern = parseInt(e.target.value, 10);
+      renderAllPatternsView();
+    }
   });
 
   document.getElementById("resultPanel").addEventListener("click", e => {
@@ -429,3 +616,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 </script>
+</body>
+</html>
