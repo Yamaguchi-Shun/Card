@@ -1,71 +1,3 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>アイカツ！アンコール 2弾 配列検索ツール</title>
-<link rel="stylesheet" href="./style.css">
-<script defer src="./data.js"></script>
-<style>
-  /* 番号が左右で揃うように高さを均一化 */
-  .pair-grid table tr {
-    height: 62px;
-  }
-  .pair-grid table tr.past-row {
-    opacity: 0.55;
-    background: #f8fafc;
-  }
-  .rev-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    color: #fff;
-    background: #f59e0b;
-    padding: 1px 6px;
-    border-radius: 999px;
-    margin-left: 6px;
-    vertical-align: middle;
-  }
-  @media (max-width: 640px) {
-    .pair-grid table tr {
-      height: 48px;
-    }
-  }
-</style>
-</head>
-<body>
-
-<h1>アイカツ！アンコール 2弾 配列検索ツール</h1>
-
-<div class="panel">
-  <div class="tabs">
-    <div class="tab active" data-side="right">右シリンダー</div>
-    <div class="tab" data-side="left">左シリンダー</div>
-    <div class="tab" data-side="mix">左右ミックス特定</div>
-  </div>
-  <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
-  <div class="row">
-    <button id="searchBtn">検索</button>
-    <button class="sub" id="clearBtn">クリア</button>
-    <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
-  </div>
-  <div id="modeHint" class="muted" style="margin-top:6px;">
-    単体シリンダーモード：正順・逆順の両方で検索し、候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
-  </div>
-</div>
-
-<div class="panel" id="resultPanel">
-  <div class="muted">番号を入力して「検索」を押してください。</div>
-</div>
-
-<!-- 拡大表示用モーダル -->
-<div id="imgModal" class="modal-overlay">
-  <div class="modal-content">
-    <img id="modalImg" src="" alt="">
-    <div id="modalCaption" class="modal-caption"></div>
-  </div>
-</div>
-
 <script>
 const state = { right: "", left: "", mix: "" };
 let currentSide = "right";
@@ -138,17 +70,17 @@ function buildCardRows(list, startPos, nextPos, onlyHigh) {
     }).join("");
     html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""}">
       <td>${c.pos}${isNext ? " (次)" : ""}</td>
-      <td>${imgsHtml}</td>
-      <td>${c.rawNo}</td>
+      <td><div class="img-cell">${imgsHtml}</div></td>
+      <td class="ellipsis-cell" title="${c.rawNo}">${c.rawNo}</td>
       <td>${getBadgeHtml(c)}</td>
-      <td>${c.name}</td>
+      <td class="ellipsis-cell" title="${c.name}">${c.name}</td>
     </tr>`;
   }
   html += `</tbody></table>`;
   return html;
 }
 
-function searchSingleOneWay(nums, isReverse) {
+function searchSingle(nums) {
   const patterns = window.AIKATSU_PATTERNS || {};
   const hits = [];
   for (const [pNo, list] of Object.entries(patterns)) {
@@ -161,31 +93,21 @@ function searchSingleOneWay(nums, isReverse) {
         }
       }
       if (ok) {
-        hits.push({ pattern: pNo, startIdx: i, endIdx: i + nums.length - 1, list, isReverse });
+        hits.push({ pattern: pNo, startIdx: i, endIdx: i + nums.length - 1, list });
       }
     }
   }
   return hits;
 }
 
-function searchSingle(nums) {
-  const forwardHits = searchSingleOneWay(nums, false);
-  const seen = new Set(forwardHits.map(h => `${h.pattern}:${h.startIdx}-${h.endIdx}`));
-
-  // 逆順検索（1枚だけのときや回文のときは重複除外で弾く）
-  const revNums = [...nums].reverse();
-  const reverseHits = searchSingleOneWay(revNums, true).filter(
-    h => !seen.has(`${h.pattern}:${h.startIdx}-${h.endIdx}`)
-  );
-
-  return [...forwardHits, ...reverseHits];
-}
-
-function searchMixPairsOneWay(nums, isReverse) {
+function searchMixPairs(nums) {
   const patterns = window.AIKATSU_PATTERNS || {};
   const n = nums.length;
-  const matchCache = new Map();
+  if (n < 2) return [];
+  const maxSplitLen = 14;
+  if (n > maxSplitLen) return { tooLong: true };
 
+  const matchCache = new Map();
   function findContinuousMatches(pNo, sub) {
     const key = pNo + "|" + sub.join(",");
     if (matchCache.has(key)) return matchCache.get(key);
@@ -241,33 +163,11 @@ function searchMixPairsOneWay(nums, isReverse) {
         const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
         if (seen.has(key) || seen.has(revKey)) continue;
         seen.add(key);
-        results.push({ a, b, isReverse });
+        results.push({ a, b });
       }
     }
   }
   return results;
-}
-
-function searchMixPairs(nums) {
-  const n = nums.length;
-  if (n < 2) return [];
-  const maxSplitLen = 14;
-  if (n > maxSplitLen) return { tooLong: true };
-
-  const forwardPairs = searchMixPairsOneWay(nums, false);
-  const seen = new Set();
-  for (const { a, b } of forwardPairs) {
-    seen.add(`${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`);
-    seen.add(`${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`);
-  }
-
-  const revNums = [...nums].reverse();
-  const reversePairs = searchMixPairsOneWay(revNums, true).filter(({ a, b }) => {
-    const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
-    return !seen.has(key);
-  });
-
-  return [...forwardPairs, ...reversePairs];
 }
 
 function openModal(src, caption) {
@@ -291,13 +191,13 @@ function renderResultsView() {
   // 左右ミックス特定モード
   if (currentSide === "mix") {
     if (selectedIndex !== null && lastHits[selectedIndex]) {
-      const { a, b, isReverse } = lastHits[selectedIndex];
+      const { a, b } = lastHits[selectedIndex];
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
       const nextA = listA[a.endIdx].pos + 1;
       const nextB = listB[b.endIdx].pos + 1;
+      // 左右の位置番号を揃えるため、小さい方の3個前から表示
       const alignStart = Math.max(1, Math.min(nextA, nextB) - 3);
-      const revTag = isReverse ? `<span class="rev-badge">逆順</span>` : "";
 
       panel.innerHTML = `
         <div class="detail-bar">
@@ -306,7 +206,7 @@ function renderResultsView() {
         </div>
         <div class="hit">
           <div class="hit-head">
-            <span>選択中：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b>${revTag}</span>
+            <span>選択中：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
             <span>
               <span class="chip">A: ${a.seq.join(" → ")}</span>
               <span class="chip left">B: ${b.seq.join(" → ")}</span>
@@ -331,17 +231,16 @@ function renderResultsView() {
     }
 
     const showPairs = lastHits.slice(0, 30);
-    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差5枚以内・正順＋逆順）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
-    showPairs.forEach(({ a, b, isReverse }, idx) => {
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差5枚以内）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    showPairs.forEach(({ a, b }, idx) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
       const afterA = listA.slice(a.endIdx + 1);
       const afterB = listB.slice(b.endIdx + 1);
       const diff = Math.abs(a.endIdx - b.endIdx);
-      const revTag = isReverse ? `<span class="rev-badge">逆順</span>` : "";
       html += `<div class="hit clickable" data-hit-idx="${idx}">
         <div class="hit-head">
-          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b>（差: ${diff}枚）${revTag}</span>
+          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b>（差: ${diff}枚）</span>
           <span class="select-note">タップして全件を見る →</span>
         </div>
         <div style="margin-bottom:6px;">
@@ -364,19 +263,18 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー詳細ビュー
+  // 単体シリンダー詳細ビュー（左右どちらも 3個前 から開始して、横の番号を揃える）
   if (selectedIndex !== null && lastHits[selectedIndex]) {
     const h = lastHits[selectedIndex];
     const startPos = h.list[h.startIdx].pos;
     const endPos = h.list[h.endIdx].pos;
     const nextPos = endPos + 1;
-    const alignStart = Math.max(1, nextPos - 3);
+    const alignStart = Math.max(1, nextPos - 3); // 15番目からなら 12番目から表示
     const after = h.list.slice(h.endIdx + 1);
     const pairNo = getPairPatternNo(h.pattern);
     const pairList = pairNo ? window.AIKATSU_PATTERNS[String(pairNo)] : null;
     const sideLabel = currentSide === "right" ? "右シリンダー" : "左シリンダー";
     const pairLabel = currentSide === "right" ? "対配列（左想定）" : "対配列（右想定）";
-    const revTag = h.isReverse ? `<span class="rev-badge">逆順</span>` : "";
 
     panel.innerHTML = `
       <div class="detail-bar">
@@ -386,7 +284,7 @@ function renderResultsView() {
       <div class="pair-grid">
         <div class="pair-col main-col">
           <div class="pair-col-title">
-            <span>${sideLabel}：パターン ${h.pattern}（${startPos}〜${endPos}番目）${revTag}</span>
+            <span>${sideLabel}：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
             <span class="muted">残り ${after.length}枚</span>
           </div>
           ${buildCardRows(h.list, alignStart, nextPos, onlyHigh)}
@@ -402,18 +300,17 @@ function renderResultsView() {
     return;
   }
 
-  // 単体シリンダー候補一覧
-  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数（正順＋逆順）: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
+  // 単体シリンダー候補一覧（次の★まであと何枚かを表示）
+  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
   lastHits.forEach((h, idx) => {
     const startPos = h.list[h.startIdx].pos;
     const endPos = h.list[h.endIdx].pos;
     const after = h.list.slice(h.endIdx + 1);
     const pairNo = getPairPatternNo(h.pattern);
-    const revTag = h.isReverse ? `<span class="rev-badge">逆順</span>` : "";
 
     html += `<div class="hit clickable" data-hit-idx="${idx}">
       <div class="hit-head">
-        <span>パターン ${h.pattern}（${startPos}〜${endPos}番目 ／ 残り${after.length}枚）${pairNo ? ` <span class="muted">／ 対: パターン ${pairNo}</span>` : ""}${revTag}</span>
+        <span>パターン ${h.pattern}（${startPos}〜${endPos}番目 ／ 残り${after.length}枚）${pairNo ? ` <span class="muted">／ 対: パターン ${pairNo}</span>` : ""}</span>
         <span class="select-note">タップして両方見る →</span>
       </div>
       ${buildNextStarInfo(after)}
@@ -451,7 +348,7 @@ function searchAndRender() {
       return;
     }
     if (pairs.length === 0) {
-      panel.innerHTML = `<div class="muted">2本の配列（位置差5枚以内・正順/逆順）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
+      panel.innerHTML = `<div class="muted">2本の配列（位置差5枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
       return;
     }
     lastHits = pairs;
@@ -462,7 +359,7 @@ function searchAndRender() {
 
   const hits = searchSingle(nums);
   if (hits.length === 0) {
-    panel.innerHTML = `<div class="muted">一致する配列が見つかりませんでした（正順・逆順ともに0件／入力: ${nums.join(" → ")}）</div>`;
+    panel.innerHTML = `<div class="muted">一致する配列が見つかりませんでした（入力: ${nums.join(" → ")}）</div>`;
     return;
   }
   lastHits = hits;
@@ -484,11 +381,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (currentSide === "mix") {
         searchBtn.textContent = "対の配列を特定";
         searchBtn.classList.add("mix-btn");
-        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順（正順・逆順どちらも可）に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
+        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
       } else {
         searchBtn.textContent = "検索";
         searchBtn.classList.remove("mix-btn");
-        modeHint.textContent = "単体シリンダーモード：正順・逆順の両方で検索し、候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
+        modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
       }
       searchAndRender();
     });
@@ -532,5 +429,3 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 </script>
-</body>
-</html>
