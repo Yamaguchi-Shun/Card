@@ -213,6 +213,9 @@ function searchMixPairs(nums) {
     for (const a of hitsA) {
       for (const b of hitsB) {
         if (a.pattern === b.pattern) continue;
+        // 左右の位置の差が 5 枚以内のものだけ残す
+        if (Math.abs(a.endIdx - b.endIdx) > 5) continue;
+
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
         const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
         if (seen.has(key) || seen.has(revKey)) continue;
@@ -285,15 +288,16 @@ function renderResultsView() {
     }
 
     const showPairs = lastHits.slice(0, 30);
-    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（ペア）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差5枚以内）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
     showPairs.forEach(({ a, b }, idx) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
       const afterA = listA.slice(a.endIdx + 1);
       const afterB = listB.slice(b.endIdx + 1);
+      const diff = Math.abs(a.endIdx - b.endIdx);
       html += `<div class="hit clickable" data-hit-idx="${idx}">
         <div class="hit-head">
-          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
+          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b>（差: ${diff}枚）</span>
           <span class="select-note">タップして全件を見る →</span>
         </div>
         <div style="margin-bottom:6px;">
@@ -401,7 +405,7 @@ function searchAndRender() {
       return;
     }
     if (pairs.length === 0) {
-      panel.innerHTML = `<div class="muted">2本の配列に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
+      panel.innerHTML = `<div class="muted">2本の配列（位置差5枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
       return;
     }
     lastHits = pairs;
@@ -434,7 +438,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (currentSide === "mix") {
         searchBtn.textContent = "対の配列を特定";
         searchBtn.classList.add("mix-btn");
-        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、対になる候補と「次の★まであと何枚」を表示します。";
+        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
       } else {
         searchBtn.textContent = "検索";
         searchBtn.classList.remove("mix-btn");
