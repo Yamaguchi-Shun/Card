@@ -44,6 +44,10 @@
     opacity: 0.55;
     background: #f8fafc;
   }
+  /* テーブル内の★パラレル行を薄紫にする */
+  .pair-grid table tr.star-row {
+    background: #faf5ff;
+  }
   /* 全配列比較で番号検索にヒットした行のハイライト */
   .pair-grid table tr.match-row {
     background: #fef08a;
@@ -62,7 +66,7 @@
     font-size: 13px;
   }
   .max-input-wrap input {
-    width: 56px;
+    width: 60px;
     padding: 4px 6px;
     font-size: 14px;
     border: 1px solid #cbd5e1;
@@ -159,7 +163,7 @@
     <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
     <label class="muted max-input-wrap">
       1人max
-      <input id="maxPerPerson" type="number" min="1" max="100" placeholder="枚">
+      <input id="maxPerPerson" type="number" min="1" max="100" placeholder="例:5">
       枚
     </label>
   </div>
@@ -447,7 +451,7 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
       posSub = `<span class="pos-people">${minP === avgP ? avgP : minP + "〜" + avgP}人目</span>`;
     }
 
-    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""}">
+    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""} ${c.star ? "star-row" : ""}">
       <td>${c.pos}${isNext ? " (次)" : ""}${posSub}</td>
       <td><div class="img-cell">${imgsHtml}</div></td>
       <td class="ellipsis-cell" title="${c.rawNo}">${c.rawNo}</td>
