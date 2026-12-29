@@ -44,6 +44,10 @@
     opacity: 0.55;
     background: #f8fafc;
   }
+  /* 全配列比較で番号検索にヒットした行のハイライト */
+  .pair-grid table tr.match-row {
+    background: #fef08a;
+  }
   .pair-select {
     font-size: 14px;
     padding: 4px 8px;
@@ -98,6 +102,8 @@
 </div>
 
 <script>
+const STORAGE_KEY = "aikatsu_encore2_state_v1";
+
 const state = { right: "", left: "", mix: "", all: "" };
 let currentSide = "right";
 let lastHits = [];
@@ -106,6 +112,54 @@ let allMainPattern = 1;
 let allPairPattern = 2;
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
+
+// 状態保存
+function saveAppState() {
+  try {
+    const payload = {
+      state,
+      currentSide,
+      selectedIndex,
+      allMainPattern,
+      allPairPattern,
+      onlyHigh: document.getElementById("onlyHigh").checked
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    // プライベートモード等で保存できない場合は無視
+  }
+}
+
+// 状態復元
+function loadAppState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (saved.state) {
+      state.right = saved.state.right || "";
+      state.left = saved.state.left || "";
+      state.mix = saved.state.mix || "";
+      state.all = saved.state.all || "";
+    }
+    if (["right", "left", "mix", "all"].includes(saved.currentSide)) {
+      currentSide = saved.currentSide;
+    }
+    if (typeof saved.allMainPattern === "number" && saved.allMainPattern >= 1 && saved.allMainPattern <= 12) {
+      allMainPattern = saved.allMainPattern;
+    }
+    if (typeof saved.allPairPattern === "number" && saved.allPairPattern >= 1 && saved.allPairPattern <= 12) {
+      allPairPattern = saved.allPairPattern;
+    }
+    if (typeof saved.selectedIndex === "number") {
+      selectedIndex = saved.selectedIndex;
+    }
+    document.getElementById("onlyHigh").checked = !!saved.onlyHigh;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 // 1⇄2, 3⇄4, 5⇄6, 7⇄8, 9⇄10, 11⇄12
 function getPairPatternNo(pNo) {
@@ -155,8 +209,8 @@ function buildNextStarInfo(afterList) {
     </div>`;
 }
 
-// startPos〜100番目までを描画（nextPosより前は薄く past-row にして横の数字を揃える）
-function buildCardRows(list, startPos, nextPos, onlyHigh) {
+// startPos〜100番目までを描画（matchNums を渡すと該当番号の行を黄色ハイライト）
+function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
   let rows = list.filter(x => x.pos >= startPos);
   if (onlyHigh) {
     rows = rows.filter(x => x.rarity === "ER" || x.rarity === "PR");
@@ -166,18 +220,20 @@ function buildCardRows(list, startPos, nextPos, onlyHigh) {
     return `<span class="muted">該当するカードはありません。</span>`;
   }
 
+  const matchSet = new Set(matchNums);
   let html = `<table>
     <thead><tr><th>位置</th><th>画像</th><th>No.</th><th>レア</th><th>カード名</th></tr></thead>
     <tbody>`;
   for (const c of rows) {
     const isNext = nextPos !== null && c.pos === nextPos;
     const isPast = nextPos !== null && c.pos < nextPos;
+    const isMatch = matchSet.size > 0 && c.nos.some(n => matchSet.has(n));
     const caption = `${c.rawNo} ${c.name} (${c.rarity}${c.star ? "★" : ""})`.replace(/"/g, "&quot;");
     const imgsHtml = c.nos.map(n => {
       const url = getCardImageUrl(n, c.rarity, c.star);
       return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
     }).join("");
-    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""}">
+    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""}">
       <td>${c.pos}${isNext ? " (次)" : ""}</td>
       <td><div class="img-cell">${imgsHtml}</div></td>
       <td class="ellipsis-cell" title="${c.rawNo}">${c.rawNo}</td>
@@ -304,9 +360,19 @@ function renderAllPatternsView() {
     return;
   }
 
+  // 入力欄の番号を使って、表示中の左右の配列から一致するカードを検索＆ハイライト
+  const searchNums = parseInput(document.getElementById("seqInput").value);
+  let statusText = "1〜100番目を横揃え表示中（上の入力欄で番号を入れると該当箇所を黄色でハイライトします）";
+  if (searchNums.length > 0) {
+    const matchSet = new Set(searchNums);
+    const countA = listA.filter(c => c.nos.some(n => matchSet.has(n))).length;
+    const countB = listB ? listB.filter(c => c.nos.some(n => matchSet.has(n))).length : 0;
+    statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${countA}件</b>・パターン ${allPairPattern}: <b>${countB}件</b> を黄色でハイライト中`;
+  }
+
   panel.innerHTML = `
     <div class="detail-bar">
-      <span class="muted">1〜100番目を横揃え表示中（右側のプルダウンで対配列を自由に変更できます）</span>
+      <span class="muted">${statusText}</span>
     </div>
     <div class="pair-grid">
       <div class="pair-col main-col">
@@ -314,14 +380,14 @@ function renderAllPatternsView() {
           <span>パターン ${allMainPattern}（1〜100）</span>
           <select id="allMainSelect" class="pair-select">${buildPatternOptions(allMainPattern)}</select>
         </div>
-        ${buildCardRows(listA, 1, null, onlyHigh)}
+        ${buildCardRows(listA, 1, null, onlyHigh, searchNums)}
       </div>
       <div class="pair-col sub-col">
         <div class="pair-col-title">
           <span>対配列：パターン ${allPairPattern}（1〜100）</span>
           <select id="allPairSelect" class="pair-select">${buildPatternOptions(allPairPattern)}</select>
         </div>
-        ${listB ? buildCardRows(listB, 1, null, onlyHigh) : `<span class="muted">対配列データなし</span>`}
+        ${listB ? buildCardRows(listB, 1, null, onlyHigh, searchNums) : `<span class="muted">対配列データなし</span>`}
       </div>
     </div>`;
 }
@@ -468,25 +534,49 @@ function renderResultsView() {
   panel.innerHTML = html;
 }
 
-function searchAndRender() {
+function applyTabUI() {
+  const searchBtn = document.getElementById("searchBtn");
+  const modeHint = document.getElementById("modeHint");
+  const seqInput = document.getElementById("seqInput");
+
+  document.querySelectorAll(".tab").forEach(t => {
+    t.classList.toggle("active", t.dataset.side === currentSide);
+  });
+  seqInput.value = state[currentSide] || "";
+
+  if (currentSide === "mix") {
+    searchBtn.textContent = "対の配列を特定";
+    searchBtn.classList.add("mix-btn");
+    seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
+    modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
+  } else if (currentSide === "all") {
+    searchBtn.textContent = "配列内を検索";
+    searchBtn.classList.remove("mix-btn");
+    seqInput.placeholder = "表示中の配列から探したいカード番号を入力（例: 62 58）";
+    modeHint.textContent = "全配列比較モード：下のプルダウンで左右のパターンを選べます。上の入力欄に番号を入れて検索すると、該当箇所を黄色でハイライトします。";
+  } else {
+    searchBtn.textContent = "検索";
+    searchBtn.classList.remove("mix-btn");
+    seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
+    modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
+  }
+}
+
+function searchAndRender(keepSelected = false) {
   const panel = document.getElementById("resultPanel");
   const inputVal = document.getElementById("seqInput").value;
   state[currentSide] = inputVal;
-  selectedIndex = null;
+  if (!keepSelected) selectedIndex = null;
   lastHits = [];
+  saveAppState();
 
   if (!window.AIKATSU_PATTERNS) {
     panel.innerHTML = `<div class="muted">data.js が読み込まれていません。index.html と同じフォルダに data.js を配置してください。</div>`;
     return;
   }
 
-  // 全配列比較モード
+  // 全配列比較モード（下の配列から番号を検索してハイライト）
   if (currentSide === "all") {
-    const nums = parseInput(inputVal);
-    if (nums.length > 0 && nums[0] >= 1 && nums[0] <= 12) {
-      allMainPattern = nums[0];
-      allPairPattern = getPairPatternNo(allMainPattern);
-    }
     renderAllPatternsView();
     return;
   }
@@ -512,7 +602,11 @@ function searchAndRender() {
       return;
     }
     lastHits = pairs;
+    if (keepSelected && selectedIndex !== null && selectedIndex >= lastHits.length) {
+      selectedIndex = null;
+    }
     if (lastHits.length === 1) selectedIndex = 0;
+    saveAppState();
     renderResultsView();
     return;
   }
@@ -523,57 +617,52 @@ function searchAndRender() {
     return;
   }
   lastHits = hits;
+  if (keepSelected && selectedIndex !== null && selectedIndex >= lastHits.length) {
+    selectedIndex = null;
+  }
   if (lastHits.length === 1) selectedIndex = 0;
+  saveAppState();
   renderResultsView();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
-  const modeHint = document.getElementById("modeHint");
   const seqInput = document.getElementById("seqInput");
+
+  // 起動時に前回の状態を復元
+  const restored = loadAppState();
+  applyTabUI();
+  if (restored) {
+    searchAndRender(true);
+  }
 
   document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
       currentSide = tab.dataset.side;
-      seqInput.value = state[currentSide] || "";
-
-      if (currentSide === "mix") {
-        searchBtn.textContent = "対の配列を特定";
-        searchBtn.classList.add("mix-btn");
-        seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-        modeHint.textContent = "左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が5枚以内の対候補と「次の★まであと何枚」を表示します。";
-      } else if (currentSide === "all") {
-        searchBtn.textContent = "配列を表示";
-        searchBtn.classList.remove("mix-btn");
-        seqInput.placeholder = "見たいパターン番号を入力（1〜12）";
-        modeHint.textContent = "全配列比較モード：指定したパターンの1〜100番目と対配列を並べて表示します。右側のプルダウンで対配列を自由に変更できます。";
-      } else {
-        searchBtn.textContent = "検索";
-        searchBtn.classList.remove("mix-btn");
-        seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-        modeHint.textContent = "単体シリンダーモード：候補に「次の★まであと何枚」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。";
-      }
-      searchAndRender();
+      applyTabUI();
+      searchAndRender(false);
     });
   });
 
-  searchBtn.addEventListener("click", searchAndRender);
+  searchBtn.addEventListener("click", () => searchAndRender(false));
   document.getElementById("onlyHigh").addEventListener("change", () => {
+    saveAppState();
     if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
+  seqInput.addEventListener("input", () => {
+    state[currentSide] = seqInput.value;
+    saveAppState();
+  });
   seqInput.addEventListener("keydown", e => {
-    if (e.key === "Enter") searchAndRender();
+    if (e.key === "Enter") searchAndRender(false);
   });
   document.getElementById("clearBtn").addEventListener("click", () => {
     seqInput.value = "";
     state[currentSide] = "";
     lastHits = [];
     selectedIndex = null;
+    saveAppState();
     if (currentSide === "all") {
-      allMainPattern = 1;
-      allPairPattern = 2;
       renderAllPatternsView();
     } else {
       renderResultsView();
@@ -584,11 +673,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.id === "allMainSelect") {
       allMainPattern = parseInt(e.target.value, 10);
       allPairPattern = getPairPatternNo(allMainPattern);
-      seqInput.value = String(allMainPattern);
-      state.all = seqInput.value;
+      saveAppState();
       renderAllPatternsView();
     } else if (e.target.id === "allPairSelect") {
       allPairPattern = parseInt(e.target.value, 10);
+      saveAppState();
       renderAllPatternsView();
     }
   });
@@ -596,6 +685,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("resultPanel").addEventListener("click", e => {
     if (e.target.id === "backToListBtn") {
       selectedIndex = null;
+      saveAppState();
       renderResultsView();
       return;
     }
@@ -606,6 +696,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const hitCard = e.target.closest(".hit.clickable");
     if (hitCard && hitCard.dataset.hitIdx !== undefined) {
       selectedIndex = parseInt(hitCard.dataset.hitIdx, 10);
+      saveAppState();
       renderResultsView();
     }
   });
