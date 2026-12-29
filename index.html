@@ -584,12 +584,31 @@ function renderAllPatternsView() {
   }
 
   const searchNums = parseInput(document.getElementById("seqInput").value);
-  let statusText = "1〜100番目を横揃え表示中（上の入力欄で番号を入れると該当箇所を黄色でハイライトします）";
+  let statusText = "1〜100番目を横揃え表示中（上の入力欄で番号を入れると該当箇所を黄色でハイライトし、次の★までの枚数・人数を表示します）";
+  let starSummaryA = "";
+  let starSummaryB = "";
+
   if (searchNums.length > 0) {
     const matchSet = new Set(searchNums);
-    const countA = listA.filter(c => c.nos.some(n => matchSet.has(n))).length;
-    const countB = listB ? listB.filter(c => c.nos.some(n => matchSet.has(n))).length : 0;
-    statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${countA}件</b>・パターン ${allPairPattern}: <b>${countB}件</b> を黄色でハイライト中`;
+    const hitsA = listA.filter(c => c.nos.some(n => matchSet.has(n)));
+    const hitsB = listB ? listB.filter(c => c.nos.some(n => matchSet.has(n))) : [];
+
+    statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${hitsA.length}件</b>・パターン ${allPairPattern}: <b>${hitsB.length}件</b> を黄色でハイライト中`;
+
+    // ヒットした各位置から「次の★まで」を表示するヘルパー
+    const buildAllStarText = (list, hits) => {
+      if (hits.length === 0) return "";
+      return hits.map(h => {
+        const after = list.filter(x => x.pos > h.pos);
+        return `<div style="margin-top:4px;">
+          <div class="muted" style="font-size:12px;"><b>${h.pos}番目</b>（${h.rawNo}）から：</div>
+          ${buildNextStarInfo(after)}
+        </div>`;
+      }).join("");
+    };
+
+    starSummaryA = buildAllStarText(listA, hitsA);
+    starSummaryB = listB ? buildAllStarText(listB, hitsB) : "";
   }
 
   panel.innerHTML = `
@@ -602,6 +621,7 @@ function renderAllPatternsView() {
           <span>パターン ${allMainPattern}（1〜100）</span>
           <select id="allMainSelect" class="pair-select">${buildPatternOptions(allMainPattern)}</select>
         </div>
+        ${starSummaryA ? `<div style="margin-bottom:8px;">${starSummaryA}</div>` : ""}
         ${buildCardRows(listA, 1, null, onlyHigh, searchNums)}
       </div>
       <div class="pair-col sub-col">
@@ -609,6 +629,7 @@ function renderAllPatternsView() {
           <span>対配列：パターン ${allPairPattern}（1〜100）</span>
           <select id="allPairSelect" class="pair-select">${buildPatternOptions(allPairPattern)}</select>
         </div>
+        ${starSummaryB ? `<div style="margin-bottom:8px;">${starSummaryB}</div>` : ""}
         ${listB ? buildCardRows(listB, 1, null, onlyHigh, searchNums) : `<span class="muted">対配列データなし</span>`}
       </div>
     </div>`;
@@ -778,7 +799,7 @@ function applyTabUI() {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
     seqInput.placeholder = "表示中の配列から探したいカード番号を入力（例: 62 58）";
-    modeHint.textContent = "全配列比較モード：下のプルダウンで左右のパターンを選べます。上の入力欄に番号を入れて検索すると、該当箇所を黄色でハイライトします。";
+    modeHint.textContent = "全配列比較モード：下のプルダウンで左右のパターンを選べます。上の入力欄に番号を入れて検索すると、該当箇所を黄色でハイライトし、次の★までの枚数・人数を表示します。";
   } else {
     searchBtn.textContent = "検索";
     searchBtn.classList.remove("mix-btn");
@@ -879,7 +900,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   maxPerPerson.addEventListener("input", () => {
     saveAppState();
-    if (lastHits.length > 0) renderResultsView();
+    if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
   seqInput.addEventListener("input", () => {
     state[currentSide] = seqInput.value;
