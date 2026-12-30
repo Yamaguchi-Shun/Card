@@ -141,6 +141,145 @@
   .saved-chip .del-btn:hover {
     color: #ef4444;
   }
+
+  /* タイトル横のステルス切替ボタン */
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stealth-toggle {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* ステルス（スロット風）画面 */
+  #stealthView {
+    display: none;
+    max-width: 420px;
+    margin: 24px auto;
+    padding: 20px 16px;
+    background: #0f172a;
+    color: #f8fafc;
+    border-radius: 16px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    text-align: center;
+  }
+  .stealth-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .stealth-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+  }
+  .stealth-exit {
+    background: transparent;
+    color: #64748b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .stealth-modes {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .stealth-mode-btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .stealth-mode-btn.active {
+    color: #0f172a;
+    background: #38bdf8;
+    border-color: #38bdf8;
+  }
+  .slot-display {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 12px;
+    padding: 20px 12px;
+    margin-bottom: 16px;
+  }
+  .slot-reel {
+    width: 68px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 46px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: #0b1220;
+    color: #38bdf8;
+    border: 2px solid #475569;
+    border-radius: 10px;
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+  }
+  .slot-reel.spinning {
+    color: #fbbf24;
+  }
+  .stealth-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    font-size: 16px;
+    text-align: center;
+    border-radius: 10px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: #f8fafc;
+    margin-bottom: 12px;
+  }
+  .stealth-spin-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #0f172a;
+    background: #38bdf8;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .stealth-spin-btn:active {
+    transform: scale(0.98);
+  }
+  .stealth-sub {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #64748b;
+    min-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
   @media (max-width: 640px) {
     .pair-grid .pair-col-title {
       min-height: 60px; /* 左が3行になっても右と同じ高さにする */
@@ -160,41 +299,65 @@
 </head>
 <body>
 
-<h1>アイカツ！アンコール 2弾 配列検索ツール</h1>
-
-<div class="panel">
-  <div class="tabs">
-    <div class="tab active" data-side="single">単体検索</div>
-    <div class="tab" data-side="mix">左右ミックス特定</div>
-    <div class="tab" data-side="all">全配列比較</div>
-  </div>
-  <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
-  <div class="row">
-    <button id="searchBtn">検索</button>
-    <button class="sub" id="clearBtn">クリア</button>
-    <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
-    <label class="muted max-input-wrap">
-      1人max
-      <input id="maxPerPerson" type="number" min="1" max="100" placeholder="例:5">
-      枚
-    </label>
-  </div>
-  <div id="modeHint" class="muted" style="margin-top:6px;">
-    単体検索モード：候補に「次の★まであと何枚（＋左右差最大5枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+<div id="normalView">
+  <div class="header-row">
+    <h1 style="margin:0;">アイカツ！アンコール 2弾 配列検索ツール</h1>
+    <button type="button" class="stealth-toggle" id="enterStealthBtn" title="スロット風画面に切り替え">🎰</button>
   </div>
 
-  <!-- 別配列を保存して切り替え -->
-  <div class="saved-bar">
-    <div class="row" style="margin-top:0;">
-      <button class="sub" id="saveSlotBtn">＋ 今の検索を保存</button>
-      <span class="muted" style="font-size:12px;">別の台や反対側の配列も残しておきたい時に便利です</span>
+  <div class="panel">
+    <div class="tabs">
+      <div class="tab active" data-side="single">単体検索</div>
+      <div class="tab" data-side="mix">左右ミックス特定</div>
+      <div class="tab" data-side="all">全配列比較</div>
     </div>
-    <div id="savedList" class="saved-list"></div>
+    <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
+    <div class="row">
+      <button id="searchBtn">検索</button>
+      <button class="sub" id="clearBtn">クリア</button>
+      <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
+      <label class="muted max-input-wrap">
+        1人max
+        <input id="maxPerPerson" type="number" min="1" max="100" placeholder="例:5">
+        枚
+      </label>
+    </div>
+    <div id="modeHint" class="muted" style="margin-top:6px;">
+      単体検索モード：候補に「次の★まであと何枚（＋左右差最大5枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。
+    </div>
+
+    <!-- 別配列を保存して切り替え -->
+    <div class="saved-bar">
+      <div class="row" style="margin-top:0;">
+        <button class="sub" id="saveSlotBtn">＋ 今の検索を保存</button>
+        <span class="muted" style="font-size:12px;">別の台や反対側の配列も残しておきたい時に便利です</span>
+      </div>
+      <div id="savedList" class="saved-list"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="resultPanel">
+    <div class="muted">番号を入力して「検索」を押してください。</div>
   </div>
 </div>
 
-<div class="panel" id="resultPanel">
-  <div class="muted">番号を入力して「検索」を押してください。</div>
+<!-- ステルス（スロット風）モード画面 -->
+<div id="stealthView">
+  <div class="stealth-top">
+    <span class="stealth-title">NUMBER SLOT</span>
+    <button type="button" class="stealth-exit" id="exitStealthBtn">←</button>
+  </div>
+  <div class="stealth-modes">
+    <button type="button" class="stealth-mode-btn active" data-smode="1c">MODE 1</button>
+    <button type="button" class="stealth-mode-btn" data-smode="2c">MODE 2</button>
+  </div>
+  <div class="slot-display">
+    <div class="slot-reel" id="reel0">-</div>
+    <div class="slot-reel" id="reel1">-</div>
+  </div>
+  <input id="stealthInput" class="stealth-input" type="text" placeholder="36 35 61">
+  <button type="button" class="stealth-spin-btn" id="stealthSpinBtn">SPIN</button>
+  <div class="stealth-sub" id="stealthSub"></div>
 </div>
 
 <!-- 拡大表示用モーダル -->
@@ -217,6 +380,8 @@ let selectedIndex = null;
 let allMainPattern = 1;
 let allPairPattern = 2;
 let savedSlots = [];
+let spinTimer = null;
+let stealthMode = "1c"; // "1c" (単体) or "2c" (左右ランダム)
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
@@ -386,7 +551,6 @@ function buildNextStarInfo(afterList) {
 
   let peopleHtml = "";
   if (maxPer) {
-    // 左右の差は最大5枚までなので、反対側の進行は (dist-5) 〜 (dist+5) 枚
     const minTotal = dist + Math.max(0, dist - MAX_DIFF);
     const maxTotal = dist + (dist + MAX_DIFF);
     const minP = Math.ceil(minTotal / maxPer);
@@ -457,7 +621,6 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
       return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
     }).join("");
 
-    // max設定時、nextPos以降なら「あと何人目か（左右差最大5枚）」を位置の下に表示
     let posSub = "";
     if (maxPer && nextPos !== null && c.pos >= nextPos) {
       const distFromNext = c.pos - nextPos + 1;
@@ -556,7 +719,6 @@ function searchMixPairs(nums) {
     for (const a of hitsA) {
       for (const b of hitsB) {
         if (a.pattern === b.pattern) continue;
-        // 左右の位置の差が MAX_DIFF（5枚）以内のものだけ残す
         if (Math.abs(a.endIdx - b.endIdx) > MAX_DIFF) continue;
 
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
@@ -568,6 +730,109 @@ function searchMixPairs(nums) {
     }
   }
   return results;
+}
+
+// ステルスモード：MODE 1 (1シリンダー) / MODE 2 (2シリンダーランダム) で数字だけ出す
+function runStealthSpin() {
+  const inputVal = document.getElementById("stealthInput").value;
+  const nums = parseInput(inputVal);
+  const reel0 = document.getElementById("reel0");
+  const reel1 = document.getElementById("reel1");
+  const sub = document.getElementById("stealthSub");
+
+  if (spinTimer) {
+    clearInterval(spinTimer);
+    spinTimer = null;
+  }
+
+  if (!window.AIKATSU_PATTERNS || nums.length === 0) {
+    reel0.textContent = "-";
+    reel1.textContent = "-";
+    sub.textContent = "";
+    return;
+  }
+
+  let dists = [];
+  let hasMatch = false;
+
+  if (stealthMode === "2c") {
+    const pairs = searchMixPairs(nums);
+    if (pairs && pairs.tooLong) {
+      reel0.textContent = "-";
+      reel1.textContent = "-";
+      sub.textContent = "MAX 14";
+      return;
+    }
+    hasMatch = pairs.length > 0;
+    dists = pairs.map(({ a, b }) => {
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const idxA = listA.slice(a.endIdx + 1).findIndex(c => c.star);
+      const idxB = listB.slice(b.endIdx + 1).findIndex(c => c.star);
+      const dA = idxA === -1 ? Infinity : idxA + 1;
+      const dB = idxB === -1 ? Infinity : idxB + 1;
+      const m = Math.min(dA, dB);
+      return m === Infinity ? null : m;
+    }).filter(d => d !== null);
+  } else {
+    const hits = searchSingle(nums);
+    hasMatch = hits.length > 0;
+    dists = hits.map(h => {
+      const idx = h.list.slice(h.endIdx + 1).findIndex(c => c.star);
+      return idx === -1 ? null : idx + 1;
+    }).filter(d => d !== null);
+  }
+
+  const uniqueDists = [...new Set(dists)].sort((a, b) => a - b);
+
+  reel0.classList.add("spinning");
+  reel1.classList.add("spinning");
+  sub.textContent = "";
+
+  let ticks = 0;
+  spinTimer = setInterval(() => {
+    reel0.textContent = Math.floor(Math.random() * 10);
+    reel1.textContent = Math.floor(Math.random() * 10);
+    ticks++;
+    if (ticks >= 14) {
+      clearInterval(spinTimer);
+      spinTimer = null;
+      reel0.classList.remove("spinning");
+      reel1.classList.remove("spinning");
+
+      if (uniqueDists.length === 0) {
+        reel0.textContent = "0";
+        reel1.textContent = "0";
+        sub.textContent = hasMatch ? "NO" : "--";
+      } else {
+        const first = String(uniqueDists[0]).padStart(2, "0").slice(-2);
+        reel0.textContent = first[0];
+        reel1.textContent = first[1];
+        sub.textContent = uniqueDists.length > 1 ? uniqueDists.join(" / ") : "";
+      }
+    }
+  }, 45);
+}
+
+function enterStealth() {
+  document.getElementById("normalView").style.display = "none";
+  document.getElementById("stealthView").style.display = "block";
+  document.title = "Number Slot";
+  document.getElementById("stealthInput").value = document.getElementById("seqInput").value;
+  stealthMode = currentSide === "mix" ? "2c" : "1c";
+  document.querySelectorAll(".stealth-mode-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.smode === stealthMode);
+  });
+}
+
+function exitStealth() {
+  if (spinTimer) {
+    clearInterval(spinTimer);
+    spinTimer = null;
+  }
+  document.getElementById("stealthView").style.display = "none";
+  document.getElementById("normalView").style.display = "block";
+  document.title = "アイカツ！アンコール 2弾 配列検索ツール";
 }
 
 function openModal(src, caption) {
@@ -607,7 +872,6 @@ function renderAllPatternsView() {
 
     statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${hitsA.length}件</b>・パターン ${allPairPattern}: <b>${hitsB.length}件</b> を黄色でハイライト中`;
 
-    // ヒットした各位置から「次の★まで」を表示するヘルパー
     const buildAllStarText = (list, hits, pNo) => {
       if (hits.length === 0) return "";
       return hits.map(h => {
@@ -650,7 +914,6 @@ function renderResultsView() {
   const panel = document.getElementById("resultPanel");
   const onlyHigh = document.getElementById("onlyHigh").checked;
 
-  // 全配列比較モード
   if (currentSide === "all") {
     renderAllPatternsView();
     return;
@@ -658,7 +921,6 @@ function renderResultsView() {
 
   const nums = parseInput(document.getElementById("seqInput").value);
 
-  // 左右ミックス特定モード
   if (currentSide === "mix") {
     if (selectedIndex !== null && lastHits[selectedIndex]) {
       const { a, b } = lastHits[selectedIndex];
@@ -736,7 +998,6 @@ function renderResultsView() {
     return;
   }
 
-  // 単体検索詳細ビュー
   if (selectedIndex !== null && lastHits[selectedIndex]) {
     const h = lastHits[selectedIndex];
     const startPos = h.list[h.startIdx].pos;
@@ -772,7 +1033,6 @@ function renderResultsView() {
     return;
   }
 
-  // 単体検索候補一覧
   let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
   lastHits.forEach((h, idx) => {
     const startPos = h.list[h.startIdx].pos;
@@ -832,7 +1092,6 @@ function searchAndRender(keepSelected = false) {
     return;
   }
 
-  // 全配列比較モード
   if (currentSide === "all") {
     renderAllPatternsView();
     return;
@@ -887,7 +1146,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const seqInput = document.getElementById("seqInput");
   const maxPerPerson = document.getElementById("maxPerPerson");
 
-  // 起動時に前回の状態・保存スロットを復元
   loadSavedSlots();
   renderSavedSlots();
   const restored = loadAppState();
@@ -895,6 +1153,21 @@ document.addEventListener("DOMContentLoaded", () => {
   if (restored) {
     searchAndRender(true);
   }
+
+  document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
+  document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
+  document.getElementById("stealthSpinBtn").addEventListener("click", runStealthSpin);
+  document.getElementById("stealthInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") runStealthSpin();
+  });
+  document.querySelectorAll(".stealth-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      stealthMode = btn.dataset.smode;
+      document.querySelectorAll(".stealth-mode-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.smode === stealthMode);
+      });
+    });
+  });
 
   document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => {
@@ -933,7 +1206,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // 保存スロットの追加・復元・削除
   document.getElementById("saveSlotBtn").addEventListener("click", addCurrentToSlots);
   document.getElementById("savedList").addEventListener("click", e => {
     const delBtn = e.target.closest(".del-btn");
