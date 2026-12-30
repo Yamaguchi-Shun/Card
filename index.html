@@ -353,21 +353,38 @@
   .cipher-table td.cipher-row-head {
     font-weight: 700;
     color: #475569;
-    width: 28px;
+    width: 24px;
   }
   .cipher-num {
     display: inline-block;
-    min-width: 28px;
+    min-width: 26px;
     padding: 4px 0;
     border-radius: 6px;
     color: #94a3b8;
     background: #1e293b;
     cursor: pointer;
     user-select: none;
+    transition: all 0.2s ease;
   }
   .cipher-num:active {
     background: #38bdf8;
     color: #0f172a;
+  }
+  /* 確定したパラレル番号を光らせるスタイル */
+  .cipher-num.star-glow {
+    background: #facc15;
+    color: #0f172a;
+    font-weight: 800;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.9), 0 0 18px rgba(250, 204, 21, 0.6);
+    animation: starPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes starPulse {
+    0%, 100% {
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.8), 0 0 14px rgba(250, 204, 21, 0.5);
+    }
+    50% {
+      box-shadow: 0 0 14px rgba(250, 204, 21, 1), 0 0 24px rgba(250, 204, 21, 0.85);
+    }
   }
 
   @media (max-width: 640px) {
@@ -458,7 +475,7 @@
   <button type="button" class="stealth-spin-btn" id="stealthSpinBtn">SPIN</button>
   <div class="stealth-sub" id="stealthSub"></div>
 
-  <!-- 暗号風・光り物番号早見表（タップで上の入力欄に追加） -->
+  <!-- 暗号風・光り物番号早見表（タップで上の入力欄に追加＆確定パラレルが光る） -->
   <div class="stealth-cipher">
     <table class="cipher-table">
       <thead>
@@ -469,6 +486,7 @@
           <th><span style="color:#c084fc;">●</span></th>
           <th></th>
           <th><span style="color:#facc15;">●</span></th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -479,6 +497,7 @@
           <td><span class="cipher-num" data-cnum="42">42</span></td>
           <td><span class="cipher-num" data-cnum="46">46</span></td>
           <td><span class="cipher-num" data-cnum="66">66</span></td>
+          <td><span class="cipher-num" data-cnum="70">70</span></td>
         </tr>
         <tr>
           <td class="cipher-row-head">B</td>
@@ -487,6 +506,7 @@
           <td><span class="cipher-num" data-cnum="43">43</span></td>
           <td><span class="cipher-num" data-cnum="47">47</span></td>
           <td><span class="cipher-num" data-cnum="67">67</span></td>
+          <td><span class="cipher-num" data-cnum="71">71</span></td>
         </tr>
         <tr>
           <td class="cipher-row-head">S</td>
@@ -495,6 +515,7 @@
           <td><span class="cipher-num" data-cnum="44">44</span></td>
           <td><span class="cipher-num" data-cnum="48">48</span></td>
           <td><span class="cipher-num" data-cnum="68">68</span></td>
+          <td><span class="cipher-num" data-cnum="72">72</span></td>
         </tr>
         <tr>
           <td class="cipher-row-head">A</td>
@@ -503,6 +524,7 @@
           <td><span class="cipher-num" data-cnum="45">45</span></td>
           <td></td>
           <td><span class="cipher-num" data-cnum="69">69</span></td>
+          <td></td>
         </tr>
         <tr>
           <td class="cipher-row-head">E</td>
@@ -511,6 +533,7 @@
           <td></td>
           <td><span class="cipher-num" data-cnum="64">64</span></td>
           <td></td>
+          <td><span class="cipher-num" data-cnum="85">85</span></td>
         </tr>
         <tr>
           <td class="cipher-row-head"></td>
@@ -518,6 +541,7 @@
           <td><span class="cipher-num" data-cnum="41">41</span></td>
           <td></td>
           <td><span class="cipher-num" data-cnum="65">65</span></td>
+          <td></td>
           <td></td>
         </tr>
       </tbody>
@@ -537,6 +561,7 @@
 const STORAGE_KEY = "aikatsu_encore2_state_v2";
 const SLOTS_KEY = "aikatsu_encore2_saved_slots_v1";
 const MAX_DIFF = 5; // 左右の進み具合の最大差
+const PARALLEL_NUMS = new Set([18, 40, 41, 42, 43, 44, 45, 64, 65, 66, 67, 68, 69, 85]);
 
 const state = { single: "", mix: "", all: "" };
 let currentSide = "single";
@@ -549,6 +574,14 @@ let spinTimer = null;
 let stealthMode = "1c"; // "1c" (単体) or "2c" (左右ランダム・2シリ合計)
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
+
+// 早見表の光り（ハイライト）をセット／解除
+function setCipherGlowNums(numSet) {
+  document.querySelectorAll(".cipher-num").forEach(el => {
+    const n = parseInt(el.dataset.cnum, 10);
+    el.classList.toggle("star-glow", !!(numSet && numSet.has(n)));
+  });
+}
 
 // 1人あたりの最大購入枚数を取得（未入力や0以下は null）
 function getMaxPerPerson() {
@@ -788,6 +821,7 @@ function updateStealthLiveBadge() {
   const nums = parseInput(document.getElementById("stealthInput").value);
   if (nums.length === 0) {
     sub.textContent = "";
+    setCipherGlowNums(null);
     return;
   }
   let count = 0;
@@ -1070,7 +1104,7 @@ function searchMixPairs(nums) {
   return results;
 }
 
-// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す
+// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す＆確定パラレル番号を光らせる
 function runStealthSpin() {
   const inputVal = document.getElementById("stealthInput").value;
   const nums = parseInput(inputVal);
@@ -1083,6 +1117,8 @@ function runStealthSpin() {
     spinTimer = null;
   }
 
+  setCipherGlowNums(null);
+
   if (!window.AIKATSU_PATTERNS || nums.length === 0) {
     reel0.textContent = "-";
     reel1.textContent = "-";
@@ -1092,6 +1128,7 @@ function runStealthSpin() {
 
   let hasMatch = false;
   let results = []; // { mainNum, subText }
+  const starNumsToGlow = new Set();
 
   if (stealthMode === "2c") {
     const pairs = searchMixPairs(nums);
@@ -1116,6 +1153,14 @@ function runStealthSpin() {
       const curA = listA[a.endIdx].pos;
       const curB = listB[b.endIdx].pos;
 
+      // 早い方の★のカード番号を光らせる対象に追加
+      const targetCard = posA <= posB ? afterA[idxA] : afterB[idxB];
+      if (targetCard && targetCard.nos) {
+        targetCard.nos.forEach(n => {
+          if (PARALLEL_NUMS.has(n)) starNumsToGlow.add(n);
+        });
+      }
+
       const starPos = Math.min(posA, posB);
       const remA = Math.max(0, starPos - curA - 1);
       const remB = Math.max(0, starPos - curB - 1);
@@ -1138,8 +1183,16 @@ function runStealthSpin() {
     const hits = searchSingle(nums);
     hasMatch = hits.length > 0;
     const dists = hits.map(h => {
-      const idx = h.list.slice(h.endIdx + 1).findIndex(c => c.star);
-      return idx === -1 ? null : idx + 1;
+      const after = h.list.slice(h.endIdx + 1);
+      const idx = after.findIndex(c => c.star);
+      if (idx === -1) return null;
+      const targetCard = after[idx];
+      if (targetCard && targetCard.nos) {
+        targetCard.nos.forEach(n => {
+          if (PARALLEL_NUMS.has(n)) starNumsToGlow.add(n);
+        });
+      }
+      return idx + 1;
     }).filter(d => d !== null);
     const uniqueDists = [...new Set(dists)].sort((a, b) => a - b);
     results = uniqueDists.map(d => ({ mainNum: d, subText: String(d) }));
@@ -1188,6 +1241,8 @@ function runStealthSpin() {
             ? results.map(fmt).join(" / ")
             : "";
         }
+        // スピン完了時に確定したパラレル番号を光らせる
+        setCipherGlowNums(starNumsToGlow);
       }
     }
   }, 45);
@@ -1204,6 +1259,7 @@ function enterStealth() {
     b.classList.toggle("active", b.dataset.smode === stealthMode);
   });
   syncStealthGapUI();
+  setCipherGlowNums(null);
   updateStealthLiveBadge();
 }
 
