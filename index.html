@@ -3,10 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>アイカツ！アンコール 2弾 配列検索ツール</title>
+<title>Number Slot</title>
 <link rel="stylesheet" href="./style.css">
 <script defer src="./data.js"></script>
 <style>
+  /* 通常画面は初期状態で非表示（トップページをスロットにするため） */
+  #normalView {
+    display: none;
+  }
+
   /* 左右のテーブルの段が絶対にズレないように高さを固定 */
   .pair-grid table {
     table-layout: fixed;
@@ -161,9 +166,9 @@
     flex-shrink: 0;
   }
 
-  /* ステルス（スロット風）画面 */
+  /* ステルス（スロット風）画面：初期状態で表示 */
   #stealthView {
-    display: none;
+    display: block;
     max-width: 420px;
     margin: 24px auto;
     padding: 20px 16px;
@@ -560,7 +565,7 @@
   </div>
 </div>
 
-<!-- ステルス（スロット風）モード画面 -->
+<!-- ステルス（スロット風）モード画面：トップページ -->
 <div id="stealthView">
   <div class="stealth-top">
     <span class="stealth-title">NUMBER SLOT</span>
@@ -689,7 +694,8 @@
 <script>
 const STORAGE_KEY = "aikatsu_encore2_state_v2";
 const SLOTS_KEY = "aikatsu_encore2_saved_slots_v1";
-const MAX_DIFF = 5; // 左右の進み具合の最大差
+const MAX_DIFF = 5;      // GAP OFF（全カード入力）時の左右最大差
+const GAP_MAX_DIFF = 12; // GAP ON（光り物のみ入力）時の左右最大差
 const PARALLEL_NUMS = new Set([18, 40, 41, 42, 43, 44, 45, 64, 65, 66, 67, 68, 69, 85]);
 
 const state = { single: "", mix: "", all: "" };
@@ -708,13 +714,11 @@ let stealthOffset = 0;
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
 // 入力文字列から数字とスキップ記号（? または *）をトークン化
-// 例: "42 67 ? 40" → [42, 67, "?", 40]
 function parseTokens(str) {
   const matches = str.match(/\d+|[?*]/g) || [];
   const tokens = [];
   for (const m of matches) {
     if (m === "?" || m === "*") {
-      // 連続する ? や先頭の ? は1つにまとめる
       if (tokens.length > 0 && tokens[tokens.length - 1] !== "?") {
         tokens.push("?");
       }
@@ -726,13 +730,12 @@ function parseTokens(str) {
   return tokens;
 }
 
-// 数字だけを取り出す（全配列比較ハイライトや文字数チェック用）
+// 数字だけを取り出す
 function parseInput(str) {
   return (str.match(/\d+/g) || []).map(n => parseInt(n, 10));
 }
 
 // トークン配列を「連続グループ」の配列に分割
-// 例: [42, 67, "?", 40] → [[42, 67], [40]]
 function splitTokensIntoGroups(tokens) {
   const groups = [];
   let cur = [];
@@ -1279,7 +1282,6 @@ function findMatchesInList(list, tokens, gapEnabled) {
   }
 
   const rawHits = matchGroupFrom(0, 0);
-  // 同じ start/end の重複を除去
   const seen = new Set();
   const res = [];
   for (const h of rawHits) {
@@ -1318,6 +1320,7 @@ function searchMixPairs(tokens) {
   if (n > maxSplitLen) return { tooLong: true };
 
   const gapEnabled = isGapMode();
+  const allowedDiff = gapEnabled ? GAP_MAX_DIFF : MAX_DIFF;
   const matchCache = new Map();
   function findCachedMatches(pNo, subTokens) {
     const key = pNo + "|" + (gapEnabled ? 1 : 0) + "|" + subTokens.join(",");
@@ -1340,7 +1343,6 @@ function searchMixPairs(tokens) {
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
       if (t === "?") {
-        // スキップは両側に入れる（1つにまとめられる）
         if (seqA.length > 0 && seqA[seqA.length - 1] !== "?") seqA.push("?");
         if (seqB.length > 0 && seqB[seqB.length - 1] !== "?") seqB.push("?");
       } else {
@@ -1389,7 +1391,7 @@ function searchMixPairs(tokens) {
     for (const a of hitsA) {
       for (const b of hitsB) {
         if (a.pattern === b.pattern) continue;
-        if (Math.abs(a.endIdx - b.endIdx) > MAX_DIFF) continue;
+        if (Math.abs(a.endIdx - b.endIdx) > allowedDiff) continue;
 
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
         const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
@@ -1652,6 +1654,7 @@ function renderResultsView() {
   }
 
   const tokens = parseTokens(document.getElementById("seqInput").value);
+  const allowedDiff = isGapMode() ? GAP_MAX_DIFF : MAX_DIFF;
 
   if (currentSide === "mix") {
     if (selectedIndex !== null && lastHits[selectedIndex]) {
@@ -1697,7 +1700,7 @@ function renderResultsView() {
     }
 
     const showPairs = lastHits.slice(0, 30);
-    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${tokens.join(" → ")} ／ 見つかった対（位置差${MAX_DIFF}枚以内${isGapMode() ? "・通常光り物のみ" : ""}）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${tokens.join(" → ")} ／ 見つかった対（位置差${allowedDiff}枚以内${isGapMode() ? "・通常光り物のみ" : ""}）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
     showPairs.forEach(({ a, b }, idx) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
@@ -1787,8 +1790,9 @@ function applyTabUI() {
   const searchBtn = document.getElementById("searchBtn");
   const modeHint = document.getElementById("modeHint");
   const seqInput = document.getElementById("seqInput");
+  const allowedDiff = isGapMode() ? GAP_MAX_DIFF : MAX_DIFF;
   const gapTxt = isGapMode()
-    ? `【飛び飛びOK中：通常ER/PRのみ・間に ? でスキップ可（1人max=${getMaxPerPerson() || "未設定"}は人数計算専用）】`
+    ? `【飛び飛びOK中：通常ER/PRのみ・位置差${GAP_MAX_DIFF}枚以内・間に ? でスキップ可（1人max=${getMaxPerPerson() || "未設定"}は人数計算専用）】`
     : "";
 
   document.querySelectorAll(".tab").forEach(t => {
@@ -1800,7 +1804,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号を入力（見えない人は間に ? を入れる 例: 42 67 ? 40）";
-    modeHint.textContent = `${gapTxt}左右ミックス特定モード：位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
+    modeHint.textContent = `${gapTxt}左右ミックス特定モード：位置の差が${allowedDiff}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
@@ -1841,6 +1845,8 @@ function searchAndRender(keepSelected = false) {
     return;
   }
 
+  const allowedDiff = isGapMode() ? GAP_MAX_DIFF : MAX_DIFF;
+
   if (currentSide === "mix") {
     const minNeeded = isGapMode() ? 2 : 4;
     if (nums.length < minNeeded) {
@@ -1853,7 +1859,7 @@ function searchAndRender(keepSelected = false) {
       return;
     }
     if (pairs.length === 0) {
-      panel.innerHTML = `<div class="muted">2本の配列（位置差${MAX_DIFF}枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${tokens.join(" → ")}）。</div>`;
+      panel.innerHTML = `<div class="muted">2本の配列（位置差${allowedDiff}枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${tokens.join(" → ")}）。</div>`;
       return;
     }
     lastHits = pairs;
@@ -1935,6 +1941,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (restored) {
     searchAndRender(true);
   }
+  // 初期表示がスロット画面なのでステルス側も同期
+  enterStealth();
 
   document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
   document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
