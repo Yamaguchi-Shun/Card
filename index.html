@@ -1065,10 +1065,18 @@ function runStealthSpin() {
           reel0.textContent = first[0];
           reel1.textContent = first[1];
         }
+        const maxPer = getMaxPerPerson();
+        const fmt = r => {
+          if (!maxPer) return r.subText;
+          const p = Math.ceil(r.mainNum / maxPer);
+          return `${r.subText} (${p}P)`;
+        };
         if (stealthMode === "2c") {
-          sub.textContent = results.map(r => r.subText).slice(0, 4).join(" / ");
+          sub.textContent = results.map(fmt).slice(0, 4).join(" / ");
         } else {
-          sub.textContent = results.length > 1 ? results.map(r => r.subText).join(" / ") : "";
+          sub.textContent = results.length > 1 || maxPer
+            ? results.map(fmt).join(" / ")
+            : "";
         }
       }
     }
