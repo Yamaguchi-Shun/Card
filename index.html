@@ -197,7 +197,7 @@
   .stealth-modes {
     display: flex;
     gap: 8px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
   .stealth-mode-btn {
     flex: 1;
@@ -216,6 +216,51 @@
     background: #38bdf8;
     border-color: #38bdf8;
   }
+  .stealth-opts {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .stealth-gap-btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .stealth-gap-btn.active {
+    color: #0f172a;
+    background: #34d399;
+    border-color: #34d399;
+  }
+  .stealth-max-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+  .stealth-max-input {
+    width: 48px;
+    padding: 4px;
+    font-size: 14px;
+    text-align: center;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    background: #0b1220;
+    color: #f8fafc;
+  }
   .slot-display {
     display: flex;
     justify-content: center;
@@ -228,8 +273,9 @@
     margin-bottom: 16px;
   }
   .slot-reel {
-    width: 68px;
+    min-width: 68px;
     height: 80px;
+    padding: 0 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -353,6 +399,13 @@
     <button type="button" class="stealth-mode-btn active" data-smode="1c">MODE 1</button>
     <button type="button" class="stealth-mode-btn" data-smode="2c">MODE 2</button>
   </div>
+  <div class="stealth-opts">
+    <button type="button" class="stealth-gap-btn" id="stealthGapBtn">GAP OFF</button>
+    <label class="stealth-max-wrap">
+      MAX
+      <input id="stealthMaxInput" class="stealth-max-input" type="number" min="1" max="100" placeholder="21">
+    </label>
+  </div>
   <div class="slot-display">
     <div class="slot-reel" id="reel0">-</div>
     <div class="slot-reel" id="reel1">-</div>
@@ -396,6 +449,15 @@ function getMaxPerPerson() {
 // 飛び飛びOKモードかどうか
 function isGapMode() {
   return document.getElementById("gapMode").checked;
+}
+
+// ステルス画面のGAPボタン表示を同期
+function syncStealthGapUI() {
+  const btn = document.getElementById("stealthGapBtn");
+  if (!btn) return;
+  const active = isGapMode();
+  btn.classList.toggle("active", active);
+  btn.textContent = active ? "GAP ON" : "GAP OFF";
 }
 
 // 通常の光り物（★パラレルを除いた ER / PR）か判定
@@ -459,7 +521,9 @@ function loadAppState() {
     document.getElementById("gapMode").checked = !!saved.gapMode;
     if (saved.maxPerPerson !== undefined) {
       document.getElementById("maxPerPerson").value = saved.maxPerPerson;
+      document.getElementById("stealthMaxInput").value = saved.maxPerPerson;
     }
+    syncStealthGapUI();
     return true;
   } catch (e) {
     return false;
@@ -848,10 +912,8 @@ function searchMixPairs(nums) {
       if ((mask & (1 << i)) === 0) seqA.push(nums[i]);
       else seqB.push(nums[i]);
     }
-    // 通常モードでは片方0枚を除外。飛び飛びOKモードでは「全部同じシリンダー」も許可
     if (!gapEnabled && (seqA.length === 0 || seqB.length === 0)) continue;
 
-    // 飛び飛びOKで全部同じシリンダー(seqBが空)のケース
     if (gapEnabled && seqB.length === 0) {
       for (let p = 1; p <= 12; p++) {
         const matches = findCachedMatches(String(p), seqA);
@@ -993,9 +1055,16 @@ function runStealthSpin() {
         reel1.textContent = "0";
         sub.textContent = hasMatch ? "NO" : "--";
       } else {
-        const first = String(results[0].mainNum).padStart(2, "0").slice(-2);
-        reel0.textContent = first[0];
-        reel1.textContent = first[1];
+        const val = results[0].mainNum;
+        if (val >= 100) {
+          const str = String(val);
+          reel0.textContent = str.slice(0, str.length - 1);
+          reel1.textContent = str.slice(-1);
+        } else {
+          const first = String(val).padStart(2, "0");
+          reel0.textContent = first[0];
+          reel1.textContent = first[1];
+        }
         if (stealthMode === "2c") {
           sub.textContent = results.map(r => r.subText).slice(0, 4).join(" / ");
         } else {
@@ -1011,10 +1080,12 @@ function enterStealth() {
   document.getElementById("stealthView").style.display = "block";
   document.title = "Number Slot";
   document.getElementById("stealthInput").value = document.getElementById("seqInput").value;
+  document.getElementById("stealthMaxInput").value = document.getElementById("maxPerPerson").value;
   stealthMode = currentSide === "mix" ? "2c" : "1c";
   document.querySelectorAll(".stealth-mode-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.smode === stealthMode);
   });
+  syncStealthGapUI();
   updateStealthLiveBadge();
 }
 
@@ -1344,6 +1415,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
   const seqInput = document.getElementById("seqInput");
   const maxPerPerson = document.getElementById("maxPerPerson");
+  const stealthMaxInput = document.getElementById("stealthMaxInput");
 
   loadSavedSlots();
   renderSavedSlots();
@@ -1359,6 +1431,20 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("stealthInput").addEventListener("input", updateStealthLiveBadge);
   document.getElementById("stealthInput").addEventListener("keydown", e => {
     if (e.key === "Enter") runStealthSpin();
+  });
+  document.getElementById("stealthGapBtn").addEventListener("click", () => {
+    const gapEl = document.getElementById("gapMode");
+    gapEl.checked = !gapEl.checked;
+    syncStealthGapUI();
+    saveAppState();
+    applyTabUI();
+    updateStealthLiveBadge();
+  });
+  stealthMaxInput.addEventListener("input", () => {
+    maxPerPerson.value = stealthMaxInput.value;
+    saveAppState();
+    applyTabUI();
+    updateStealthLiveBadge();
   });
   document.querySelectorAll(".stealth-mode-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1384,11 +1470,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
   document.getElementById("gapMode").addEventListener("change", () => {
+    syncStealthGapUI();
     saveAppState();
     applyTabUI();
     searchAndRender(false);
   });
   maxPerPerson.addEventListener("input", () => {
+    stealthMaxInput.value = maxPerPerson.value;
     saveAppState();
     applyTabUI();
     if (isGapMode()) {
@@ -1441,6 +1529,7 @@ document.addEventListener("DOMContentLoaded", () => {
       selectedIndex = typeof slot.selectedIndex === "number" ? slot.selectedIndex : null;
       if (slot.maxPerPerson !== undefined) {
         maxPerPerson.value = slot.maxPerPerson;
+        stealthMaxInput.value = slot.maxPerPerson;
       }
       applyTabUI();
       searchAndRender(true);
