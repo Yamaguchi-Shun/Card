@@ -270,7 +270,7 @@
     border: 2px solid #334155;
     border-radius: 12px;
     padding: 20px 12px;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
   }
   .slot-reel {
     min-width: 68px;
@@ -291,8 +291,42 @@
   .slot-reel.spinning {
     color: #fbbf24;
   }
+  /* カウントダウン（進める・戻す・リセット）ボタン */
+  .stealth-step-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stealth-step-btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #cbd5e1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .stealth-step-btn:active {
+    background: #38bdf8;
+    color: #0f172a;
+    border-color: #38bdf8;
+  }
+  .stealth-step-btn.step-minus {
+    flex: 2;
+    color: #38bdf8;
+    border-color: #0284c7;
+  }
+  .stealth-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
   .stealth-input {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     box-sizing: border-box;
     padding: 12px;
     font-size: 16px;
@@ -301,7 +335,21 @@
     border: 1px solid #475569;
     background: #1e293b;
     color: #f8fafc;
-    margin-bottom: 12px;
+  }
+  .stealth-del-btn {
+    width: 48px;
+    flex-shrink: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #94a3b8;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .stealth-del-btn:active {
+    background: #334155;
+    color: #f8fafc;
   }
   .stealth-spin-btn {
     width: 100%;
@@ -321,13 +369,69 @@
   .stealth-sub {
     margin-top: 12px;
     font-size: 13px;
-    color: #64748b;
+    color: #94a3b8;
     min-height: 20px;
     font-variant-numeric: tabular-nums;
+    word-break: break-word;
   }
+  /* ステルス画面の保存スロット */
+  .stealth-saved-bar {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #1e293b;
+    text-align: left;
+  }
+  .stealth-save-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .stealth-save-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #cbd5e1;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .stealth-save-btn:active {
+    background: #38bdf8;
+    color: #0f172a;
+  }
+  .stealth-saved-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stealth-saved-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    font-size: 11px;
+    color: #cbd5e1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .stealth-saved-chip .del-btn {
+    color: #64748b;
+    font-weight: 700;
+    padding: 0 2px;
+  }
+  .stealth-saved-chip .del-btn:hover {
+    color: #f87171;
+  }
+
   /* ステルス画面下の暗号風早見表 */
   .stealth-cipher {
-    margin-top: 16px;
+    margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid #1e293b;
   }
@@ -471,9 +575,27 @@
     <div class="slot-reel" id="reel0">-</div>
     <div class="slot-reel" id="reel1">-</div>
   </div>
-  <input id="stealthInput" class="stealth-input" type="text" placeholder="36 35 61">
+  <!-- あと何枚で出るを進める・戻す・リセットボタン -->
+  <div class="stealth-step-row">
+    <button type="button" class="stealth-step-btn step-minus" id="stealthStepMinusBtn">-1</button>
+    <button type="button" class="stealth-step-btn" id="stealthStepPlusBtn">+1</button>
+    <button type="button" class="stealth-step-btn" id="stealthStepResetBtn">R</button>
+  </div>
+  <div class="stealth-input-row">
+    <input id="stealthInput" class="stealth-input" type="text" placeholder="36 35 61">
+    <button type="button" class="stealth-del-btn" id="stealthDelOneBtn" title="数字を1個消す">⌫</button>
+  </div>
   <button type="button" class="stealth-spin-btn" id="stealthSpinBtn">SPIN</button>
   <div class="stealth-sub" id="stealthSub"></div>
+
+  <!-- ステルス画面用の保存スロット -->
+  <div class="stealth-saved-bar">
+    <div class="stealth-save-row">
+      <span style="font-size:11px; color:#64748b; font-weight:700; letter-spacing:0.06em;">SLOTS</span>
+      <button type="button" class="stealth-save-btn" id="stealthSaveBtn">SAVE</button>
+    </div>
+    <div id="stealthSavedList" class="stealth-saved-list"></div>
+  </div>
 
   <!-- 暗号風・光り物番号早見表（タップで上の入力欄に追加＆確定パラレルが光る） -->
   <div class="stealth-cipher">
@@ -572,6 +694,9 @@ let allPairPattern = 2;
 let savedSlots = [];
 let spinTimer = null;
 let stealthMode = "1c"; // "1c" (単体) or "2c" (左右ランダム・2シリ合計)
+let stealthLastResults = []; // スピン後の結果保持
+let stealthLastPatternLabel = ""; // 確定・ヒットした配列番号ラベル
+let stealthOffset = 0; // -1 / +1 で進めた枚数
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
@@ -581,6 +706,56 @@ function setCipherGlowNums(numSet) {
     const n = parseInt(el.dataset.cnum, 10);
     el.classList.toggle("star-glow", !!(numSet && numSet.has(n)));
   });
+}
+
+// リールに数値を描画
+function drawStealthReel(val) {
+  const reel0 = document.getElementById("reel0");
+  const reel1 = document.getElementById("reel1");
+  const clamped = Math.max(0, val);
+  if (clamped >= 100) {
+    const str = String(clamped);
+    reel0.textContent = str.slice(0, str.length - 1);
+    reel1.textContent = str.slice(-1);
+  } else {
+    const first = String(clamped).padStart(2, "0");
+    reel0.textContent = first[0];
+    reel1.textContent = first[1];
+  }
+}
+
+// ステルス画面の数値とサブ表示を更新（offset 反映）
+function renderStealthOutput() {
+  const sub = document.getElementById("stealthSub");
+  if (!stealthLastResults || stealthLastResults.length === 0) return;
+
+  const baseVal = stealthLastResults[0].mainNum;
+  const curVal = Math.max(0, baseVal - stealthOffset);
+  drawStealthReel(curVal);
+
+  const maxPer = getMaxPerPerson();
+  const fmt = r => {
+    const v = Math.max(0, r.mainNum - stealthOffset);
+    const baseText = stealthOffset === 0 ? r.subText : `${v}`;
+    if (!maxPer) return baseText;
+    const p = v === 0 ? 0 : Math.ceil(v / maxPer);
+    return `${baseText} (${p}P)`;
+  };
+
+  const parts = [];
+  if (stealthLastPatternLabel) parts.push(stealthLastPatternLabel);
+  if (stealthOffset !== 0) parts.push(`${stealthOffset > 0 ? "-" : "+"}${Math.abs(stealthOffset)}`);
+
+  let detail = "";
+  if (stealthMode === "2c") {
+    detail = stealthLastResults.map(fmt).slice(0, 4).join(" / ");
+  } else {
+    detail = stealthLastResults.length > 1 || maxPer || stealthOffset !== 0
+      ? stealthLastResults.map(fmt).join(" / ")
+      : "";
+  }
+  if (detail) parts.push(detail);
+  sub.textContent = parts.join(" | ");
 }
 
 // 1人あたりの最大購入枚数を取得（未入力や0以下は null）
@@ -673,7 +848,7 @@ function loadAppState() {
   }
 }
 
-// 保存スロット読み込み・保存・描画
+// 保存スロット読み込み・保存・描画（通常画面＆ステルス画面で共通）
 function loadSavedSlots() {
   try {
     const raw = localStorage.getItem(SLOTS_KEY);
@@ -697,23 +872,42 @@ function getTabLabel(side) {
 
 function renderSavedSlots() {
   const container = document.getElementById("savedList");
+  const sContainer = document.getElementById("stealthSavedList");
+
   if (!savedSlots || savedSlots.length === 0) {
-    container.innerHTML = `<span class="muted" style="font-size:12px;">保存された配列はありません。</span>`;
+    if (container) container.innerHTML = `<span class="muted" style="font-size:12px;">保存された配列はありません。</span>`;
+    if (sContainer) sContainer.innerHTML = `<span style="font-size:11px; color:#475569;">NONE</span>`;
     return;
   }
-  container.innerHTML = savedSlots.map((slot, idx) => `
-    <span class="saved-chip" data-slot-idx="${idx}" title="タップしてこの配列を復元">
-      <span>[${getTabLabel(slot.side)}] ${slot.label}</span>
-      <span class="del-btn" data-del-idx="${idx}" title="削除">×</span>
-    </span>
-  `).join("");
+  if (container) {
+    container.innerHTML = savedSlots.map((slot, idx) => `
+      <span class="saved-chip" data-slot-idx="${idx}" title="タップしてこの配列を復元">
+        <span>[${getTabLabel(slot.side)}] ${slot.label}</span>
+        <span class="del-btn" data-del-idx="${idx}" title="削除">×</span>
+      </span>
+    `).join("");
+  }
+  if (sContainer) {
+    sContainer.innerHTML = savedSlots.map((slot, idx) => `
+      <span class="stealth-saved-chip" data-slot-idx="${idx}">
+        <span>${slot.label}${slot.offset ? ` (-${slot.offset})` : ""}</span>
+        <span class="del-btn" data-del-idx="${idx}">×</span>
+      </span>
+    `).join("");
+  }
 }
 
-function addCurrentToSlots() {
-  const inputVal = document.getElementById("seqInput").value.trim();
+function addCurrentToSlots(fromStealth = false) {
+  const inputVal = fromStealth
+    ? document.getElementById("stealthInput").value.trim()
+    : document.getElementById("seqInput").value.trim();
   const nums = parseInput(inputVal);
+  const side = fromStealth ? (stealthMode === "2c" ? "mix" : "single") : currentSide;
+
   let defaultName = "";
-  if (currentSide === "all") {
+  if (fromStealth && stealthLastPatternLabel) {
+    defaultName = `${stealthLastPatternLabel} (${nums.join(",")})`;
+  } else if (side === "all") {
     defaultName = `P${allMainPattern}＆P${allPairPattern}${nums.length ? " (" + nums.join(",") + ")" : ""}`;
   } else if (nums.length > 0) {
     defaultName = nums.join(" ");
@@ -727,12 +921,14 @@ function addCurrentToSlots() {
 
   savedSlots.unshift({
     label: (label.trim() || defaultName),
-    side: currentSide,
+    side,
     input: inputVal,
     selectedIndex,
     allMainPattern,
     allPairPattern,
-    maxPerPerson: document.getElementById("maxPerPerson").value
+    maxPerPerson: document.getElementById("maxPerPerson").value,
+    gapMode: isGapMode(),
+    offset: fromStealth ? stealthOffset : 0
   });
   if (savedSlots.length > 20) savedSlots.pop();
   persistSavedSlots();
@@ -814,29 +1010,74 @@ function updateLiveMatchBadge() {
   }
 }
 
-// ステルス画面の入力中：1件確定したときだけさりげなく 100% を出す
+// ステルス画面の入力中：1件確定した時点でSPINを押さなくても 配列番号 & 100% 表示＆パラレル番号を光らせる
 function updateStealthLiveBadge() {
   const sub = document.getElementById("stealthSub");
   if (!sub || spinTimer || !window.AIKATSU_PATTERNS) return;
   const nums = parseInput(document.getElementById("stealthInput").value);
   if (nums.length === 0) {
     sub.textContent = "";
+    stealthLastPatternLabel = "";
     setCipherGlowNums(null);
     return;
   }
-  let count = 0;
+
   if (stealthMode === "2c") {
     const minNeeded = isGapMode() ? 2 : 4;
     if (nums.length < minNeeded || nums.length > 14) {
       sub.textContent = "";
+      stealthLastPatternLabel = "";
+      setCipherGlowNums(null);
       return;
     }
     const pairs = searchMixPairs(nums);
-    count = Array.isArray(pairs) ? pairs.length : 0;
+    const count = Array.isArray(pairs) ? pairs.length : 0;
+    if (count === 1) {
+      const { a, b } = pairs[0];
+      stealthLastPatternLabel = `P${a.pattern}&P${b.pattern}`;
+      sub.textContent = `${stealthLastPatternLabel} | 100%`;
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      const idxA = afterA.findIndex(c => c.star);
+      const idxB = afterB.findIndex(c => c.star);
+      const posA = idxA === -1 ? Infinity : afterA[idxA].pos;
+      const posB = idxB === -1 ? Infinity : afterB[idxB].pos;
+      const targetCard = (idxA === -1 && idxB === -1) ? null : (posA <= posB ? afterA[idxA] : afterB[idxB]);
+      const glow = new Set();
+      if (targetCard && targetCard.nos) {
+        targetCard.nos.forEach(n => {
+          if (PARALLEL_NUMS.has(n)) glow.add(n);
+        });
+      }
+      setCipherGlowNums(glow);
+    } else {
+      sub.textContent = "";
+      stealthLastPatternLabel = "";
+      setCipherGlowNums(null);
+    }
   } else {
-    count = searchSingle(nums).length;
+    const hits = searchSingle(nums);
+    if (hits.length === 1) {
+      const h = hits[0];
+      stealthLastPatternLabel = `P${h.pattern}`;
+      sub.textContent = `${stealthLastPatternLabel} | 100%`;
+      const after = h.list.slice(h.endIdx + 1);
+      const idx = after.findIndex(c => c.star);
+      const glow = new Set();
+      if (idx !== -1 && after[idx].nos) {
+        after[idx].nos.forEach(n => {
+          if (PARALLEL_NUMS.has(n)) glow.add(n);
+        });
+      }
+      setCipherGlowNums(glow);
+    } else {
+      sub.textContent = "";
+      stealthLastPatternLabel = "";
+      setCipherGlowNums(null);
+    }
   }
-  sub.textContent = count === 1 ? "100%" : "";
 }
 
 // 残りカードの中から、次の★（パラレル）まであと何枚（＋左右差最大5枚での人数目安）か計算
@@ -1104,8 +1345,8 @@ function searchMixPairs(nums) {
   return results;
 }
 
-// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す＆確定パラレル番号を光らせる
-function runStealthSpin() {
+// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す＆配列番号＆確定パラレル番号を光らせる
+function runStealthSpin(skipAnimation = false) {
   const inputVal = document.getElementById("stealthInput").value;
   const nums = parseInput(inputVal);
   const reel0 = document.getElementById("reel0");
@@ -1118,6 +1359,8 @@ function runStealthSpin() {
   }
 
   setCipherGlowNums(null);
+  stealthLastResults = [];
+  stealthLastPatternLabel = "";
 
   if (!window.AIKATSU_PATTERNS || nums.length === 0) {
     reel0.textContent = "-";
@@ -1127,7 +1370,7 @@ function runStealthSpin() {
   }
 
   let hasMatch = false;
-  let results = []; // { mainNum, subText }
+  let results = []; // { mainNum, subText, pLabel }
   const starNumsToGlow = new Set();
 
   if (stealthMode === "2c") {
@@ -1139,6 +1382,9 @@ function runStealthSpin() {
       return;
     }
     hasMatch = pairs.length > 0;
+    const pLabels = [...new Set(pairs.map(({ a, b }) => `P${a.pattern}&P${b.pattern}`))];
+    stealthLastPatternLabel = pLabels.length === 1 ? pLabels[0] : (pLabels.length > 1 ? pLabels.slice(0, 2).join("/") : "");
+
     const raw = pairs.map(({ a, b }) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
@@ -1153,7 +1399,6 @@ function runStealthSpin() {
       const curA = listA[a.endIdx].pos;
       const curB = listB[b.endIdx].pos;
 
-      // 早い方の★のカード番号を光らせる対象に追加
       const targetCard = posA <= posB ? afterA[idxA] : afterB[idxB];
       if (targetCard && targetCard.nos) {
         targetCard.nos.forEach(n => {
@@ -1182,6 +1427,9 @@ function runStealthSpin() {
   } else {
     const hits = searchSingle(nums);
     hasMatch = hits.length > 0;
+    const pLabels = [...new Set(hits.map(h => `P${h.pattern}`))];
+    stealthLastPatternLabel = pLabels.length === 1 ? pLabels[0] : (pLabels.length > 1 ? pLabels.slice(0, 3).join("/") : "");
+
     const dists = hits.map(h => {
       const after = h.list.slice(h.endIdx + 1);
       const idx = after.findIndex(c => c.star);
@@ -1198,6 +1446,26 @@ function runStealthSpin() {
     results = uniqueDists.map(d => ({ mainNum: d, subText: String(d) }));
   }
 
+  const finishSpin = () => {
+    reel0.classList.remove("spinning");
+    reel1.classList.remove("spinning");
+    if (results.length === 0) {
+      reel0.textContent = "0";
+      reel1.textContent = "0";
+      sub.textContent = hasMatch ? `${stealthLastPatternLabel ? stealthLastPatternLabel + " | " : ""}NO` : "--";
+    } else {
+      stealthLastResults = results;
+      renderStealthOutput();
+      setCipherGlowNums(starNumsToGlow);
+    }
+  };
+
+  if (skipAnimation) {
+    finishSpin();
+    return;
+  }
+
+  stealthOffset = 0;
   reel0.classList.add("spinning");
   reel1.classList.add("spinning");
   sub.textContent = "";
@@ -1210,40 +1478,7 @@ function runStealthSpin() {
     if (ticks >= 14) {
       clearInterval(spinTimer);
       spinTimer = null;
-      reel0.classList.remove("spinning");
-      reel1.classList.remove("spinning");
-
-      if (results.length === 0) {
-        reel0.textContent = "0";
-        reel1.textContent = "0";
-        sub.textContent = hasMatch ? "NO" : "--";
-      } else {
-        const val = results[0].mainNum;
-        if (val >= 100) {
-          const str = String(val);
-          reel0.textContent = str.slice(0, str.length - 1);
-          reel1.textContent = str.slice(-1);
-        } else {
-          const first = String(val).padStart(2, "0");
-          reel0.textContent = first[0];
-          reel1.textContent = first[1];
-        }
-        const maxPer = getMaxPerPerson();
-        const fmt = r => {
-          if (!maxPer) return r.subText;
-          const p = Math.ceil(r.mainNum / maxPer);
-          return `${r.subText} (${p}P)`;
-        };
-        if (stealthMode === "2c") {
-          sub.textContent = results.map(fmt).slice(0, 4).join(" / ");
-        } else {
-          sub.textContent = results.length > 1 || maxPer
-            ? results.map(fmt).join(" / ")
-            : "";
-        }
-        // スピン完了時に確定したパラレル番号を光らせる
-        setCipherGlowNums(starNumsToGlow);
-      }
+      finishSpin();
     }
   }, 45);
 }
@@ -1259,6 +1494,7 @@ function enterStealth() {
     b.classList.toggle("active", b.dataset.smode === stealthMode);
   });
   syncStealthGapUI();
+  renderSavedSlots();
   setCipherGlowNums(null);
   updateStealthLiveBadge();
 }
@@ -1585,6 +1821,48 @@ function searchAndRender(keepSelected = false) {
   renderResultsView();
 }
 
+function handleSlotClick(e, fromStealth) {
+  const delBtn = e.target.closest(".del-btn");
+  if (delBtn && delBtn.dataset.delIdx !== undefined) {
+    e.stopPropagation();
+    const idx = parseInt(delBtn.dataset.delIdx, 10);
+    savedSlots.splice(idx, 1);
+    persistSavedSlots();
+    renderSavedSlots();
+    return;
+  }
+  const chip = e.target.closest(fromStealth ? ".stealth-saved-chip" : ".saved-chip");
+  if (chip && chip.dataset.slotIdx !== undefined) {
+    const slot = savedSlots[parseInt(chip.dataset.slotIdx, 10)];
+    if (!slot) return;
+    currentSide = slot.side;
+    state[currentSide] = slot.input || "";
+    allMainPattern = slot.allMainPattern || 1;
+    allPairPattern = slot.allPairPattern || 2;
+    selectedIndex = typeof slot.selectedIndex === "number" ? slot.selectedIndex : null;
+    if (slot.maxPerPerson !== undefined) {
+      document.getElementById("maxPerPerson").value = slot.maxPerPerson;
+      document.getElementById("stealthMaxInput").value = slot.maxPerPerson;
+    }
+    if (slot.gapMode !== undefined) {
+      document.getElementById("gapMode").checked = !!slot.gapMode;
+      syncStealthGapUI();
+    }
+    applyTabUI();
+    if (fromStealth) {
+      stealthMode = slot.side === "mix" ? "2c" : "1c";
+      document.querySelectorAll(".stealth-mode-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.smode === stealthMode);
+      });
+      document.getElementById("stealthInput").value = slot.input || "";
+      stealthOffset = typeof slot.offset === "number" ? slot.offset : 0;
+      runStealthSpin(true);
+    } else {
+      searchAndRender(true);
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
   const seqInput = document.getElementById("seqInput");
@@ -1601,10 +1879,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
   document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
-  document.getElementById("stealthSpinBtn").addEventListener("click", runStealthSpin);
-  document.getElementById("stealthInput").addEventListener("input", updateStealthLiveBadge);
+  document.getElementById("stealthSpinBtn").addEventListener("click", () => runStealthSpin(false));
+  document.getElementById("stealthInput").addEventListener("input", () => {
+    stealthOffset = 0;
+    stealthLastResults = [];
+    updateStealthLiveBadge();
+  });
   document.getElementById("stealthInput").addEventListener("keydown", e => {
-    if (e.key === "Enter") runStealthSpin();
+    if (e.key === "Enter") runStealthSpin(false);
+  });
+
+  // あと何枚で出るを進める・戻す・リセット
+  document.getElementById("stealthStepMinusBtn").addEventListener("click", () => {
+    if (stealthLastResults.length === 0) return;
+    stealthOffset++;
+    renderStealthOutput();
+  });
+  document.getElementById("stealthStepPlusBtn").addEventListener("click", () => {
+    if (stealthLastResults.length === 0) return;
+    if (stealthOffset > 0) stealthOffset--;
+    renderStealthOutput();
+  });
+  document.getElementById("stealthStepResetBtn").addEventListener("click", () => {
+    if (stealthLastResults.length === 0) return;
+    stealthOffset = 0;
+    renderStealthOutput();
+  });
+
+  // 数字を1個だけ消すボタン
+  document.getElementById("stealthDelOneBtn").addEventListener("click", () => {
+    const sInput = document.getElementById("stealthInput");
+    const nums = parseInput(sInput.value);
+    nums.pop();
+    sInput.value = nums.join(" ");
+    seqInput.value = sInput.value;
+    state[currentSide] = sInput.value;
+    stealthOffset = 0;
+    stealthLastResults = [];
+    saveAppState();
+    updateStealthLiveBadge();
   });
   document.getElementById("stealthGapBtn").addEventListener("click", () => {
     const gapEl = document.getElementById("gapMode");
@@ -1618,17 +1931,27 @@ document.addEventListener("DOMContentLoaded", () => {
     maxPerPerson.value = stealthMaxInput.value;
     saveAppState();
     applyTabUI();
-    updateStealthLiveBadge();
+    if (stealthLastResults.length > 0) {
+      renderStealthOutput();
+    } else {
+      updateStealthLiveBadge();
+    }
   });
   document.querySelectorAll(".stealth-mode-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       stealthMode = btn.dataset.smode;
+      stealthOffset = 0;
+      stealthLastResults = [];
       document.querySelectorAll(".stealth-mode-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.smode === stealthMode);
       });
       updateStealthLiveBadge();
     });
   });
+
+  // ステルス画面の保存ボタン・スロットクリック
+  document.getElementById("stealthSaveBtn").addEventListener("click", () => addCurrentToSlots(true));
+  document.getElementById("stealthSavedList").addEventListener("click", e => handleSlotClick(e, true));
 
   // 暗号風早見表の数字をタップしたら入力欄に追加
   document.querySelector(".stealth-cipher").addEventListener("click", e => {
@@ -1640,6 +1963,8 @@ document.addEventListener("DOMContentLoaded", () => {
     sInput.value = cur ? `${cur} ${val}` : val;
     seqInput.value = sInput.value;
     state[currentSide] = sInput.value;
+    stealthOffset = 0;
+    stealthLastResults = [];
     saveAppState();
     updateStealthLiveBadge();
   });
@@ -1695,34 +2020,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("saveSlotBtn").addEventListener("click", addCurrentToSlots);
-  document.getElementById("savedList").addEventListener("click", e => {
-    const delBtn = e.target.closest(".del-btn");
-    if (delBtn && delBtn.dataset.delIdx !== undefined) {
-      e.stopPropagation();
-      const idx = parseInt(delBtn.dataset.delIdx, 10);
-      savedSlots.splice(idx, 1);
-      persistSavedSlots();
-      renderSavedSlots();
-      return;
-    }
-    const chip = e.target.closest(".saved-chip");
-    if (chip && chip.dataset.slotIdx !== undefined) {
-      const slot = savedSlots[parseInt(chip.dataset.slotIdx, 10)];
-      if (!slot) return;
-      currentSide = slot.side;
-      state[currentSide] = slot.input || "";
-      allMainPattern = slot.allMainPattern || 1;
-      allPairPattern = slot.allPairPattern || 2;
-      selectedIndex = typeof slot.selectedIndex === "number" ? slot.selectedIndex : null;
-      if (slot.maxPerPerson !== undefined) {
-        maxPerPerson.value = slot.maxPerPerson;
-        stealthMaxInput.value = slot.maxPerPerson;
-      }
-      applyTabUI();
-      searchAndRender(true);
-    }
-  });
+  document.getElementById("saveSlotBtn").addEventListener("click", () => addCurrentToSlots(false));
+  document.getElementById("savedList").addEventListener("click", e => handleSlotClick(e, false));
 
   document.getElementById("resultPanel").addEventListener("change", e => {
     if (e.target.id === "allMainSelect") {
