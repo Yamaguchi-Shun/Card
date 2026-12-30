@@ -314,11 +314,13 @@
     <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 36 35 61）">
     <div class="row">
       <button id="searchBtn">検索</button>
+      <span id="liveMatchBadge" style="font-size:12px;"></span>
       <button class="sub" id="clearBtn">クリア</button>
       <label class="muted"><input type="checkbox" id="onlyHigh"> ER/PRのみ詳細一覧に表示</label>
+      <label class="muted"><input type="checkbox" id="gapMode"> 飛び飛びOK（光り物のみ）</label>
       <label class="muted max-input-wrap">
         1人max
-        <input id="maxPerPerson" type="number" min="1" max="100" placeholder="例:5">
+        <input id="maxPerPerson" type="number" min="1" max="100" placeholder="例:21">
         枚
       </label>
     </div>
@@ -391,6 +393,24 @@ function getMaxPerPerson() {
   return (!isNaN(val) && val > 0) ? val : null;
 }
 
+// 飛び飛びOKモードかどうか
+function isGapMode() {
+  return document.getElementById("gapMode").checked;
+}
+
+// 1人max枚数に応じた「間の最大枚数」を自動計算
+// ・単体(1C): M枚買えるなら間は最大 M-2 枚
+// ・2シリ(2C): 左右差最大5枚なので片側最大 floor((M+5)/2) 枚 → 間は最大 floor((M+5)/2)-2 枚
+//   (例: 10枚 → floor(15/2)=7 → 最大3枚と7枚・間5枚 / 21枚 → floor(26/2)=13 → 最大8枚と13枚・間11枚)
+function getMaxGap(isMix) {
+  const maxPer = getMaxPerPerson() || 21; // 未入力時は21枚基準
+  if (isMix) {
+    const oneSideMax = Math.floor((maxPer + MAX_DIFF) / 2);
+    return Math.max(0, oneSideMax - 2);
+  }
+  return Math.max(0, maxPer - 2);
+}
+
 // 状態保存
 function saveAppState() {
   try {
@@ -401,6 +421,7 @@ function saveAppState() {
       allMainPattern,
       allPairPattern,
       onlyHigh: document.getElementById("onlyHigh").checked,
+      gapMode: document.getElementById("gapMode").checked,
       maxPerPerson: document.getElementById("maxPerPerson").value
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -431,6 +452,7 @@ function loadAppState() {
       selectedIndex = saved.selectedIndex;
     }
     document.getElementById("onlyHigh").checked = !!saved.onlyHigh;
+    document.getElementById("gapMode").checked = !!saved.gapMode;
     if (saved.maxPerPerson !== undefined) {
       document.getElementById("maxPerPerson").value = saved.maxPerPerson;
     }
@@ -537,6 +559,72 @@ function buildPatternOptions(selectedNo) {
     opts += `<option value="${i}" ${i === selectedNo ? "selected" : ""}>パターン ${i}</option>`;
   }
   return opts;
+}
+
+// 入力中にリアルタイムで確定（100%）や候補数を表示
+function updateLiveMatchBadge() {
+  const badge = document.getElementById("liveMatchBadge");
+  if (!badge) return;
+  if (currentSide === "all" || !window.AIKATSU_PATTERNS) {
+    badge.textContent = "";
+    badge.className = "";
+    return;
+  }
+  const nums = parseInput(document.getElementById("seqInput").value);
+  if (nums.length === 0) {
+    badge.textContent = "";
+    badge.className = "";
+    return;
+  }
+
+  let count = 0;
+  if (currentSide === "mix") {
+    const minNeeded = isGapMode() ? 2 : 4;
+    if (nums.length < minNeeded || nums.length > 14) {
+      badge.textContent = nums.length > 14 ? "最大14枚" : `${minNeeded}枚以上で判定`;
+      badge.className = "muted";
+      return;
+    }
+    const pairs = searchMixPairs(nums);
+    count = Array.isArray(pairs) ? pairs.length : 0;
+  } else {
+    count = searchSingle(nums).length;
+  }
+
+  if (count === 1) {
+    badge.textContent = "確定 100%!";
+    badge.className = "people-badge";
+  } else if (count > 1) {
+    badge.textContent = `候補 ${count}件`;
+    badge.className = "muted";
+  } else {
+    badge.textContent = "一致なし";
+    badge.className = "muted";
+  }
+}
+
+// ステルス画面の入力中：1件確定したときだけさりげなく 100% を出す
+function updateStealthLiveBadge() {
+  const sub = document.getElementById("stealthSub");
+  if (!sub || spinTimer || !window.AIKATSU_PATTERNS) return;
+  const nums = parseInput(document.getElementById("stealthInput").value);
+  if (nums.length === 0) {
+    sub.textContent = "";
+    return;
+  }
+  let count = 0;
+  if (stealthMode === "2c") {
+    const minNeeded = isGapMode() ? 2 : 4;
+    if (nums.length < minNeeded || nums.length > 14) {
+      sub.textContent = "";
+      return;
+    }
+    const pairs = searchMixPairs(nums);
+    count = Array.isArray(pairs) ? pairs.length : 0;
+  } else {
+    count = searchSingle(nums).length;
+  }
+  sub.textContent = count === 1 ? "100%" : "";
 }
 
 // 残りカードの中から、次の★（パラレル）まであと何枚（＋左右差最大5枚での人数目安）か計算
@@ -660,21 +748,57 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
   return html;
 }
 
-function searchSingle(nums) {
-  const patterns = window.AIKATSU_PATTERNS || {};
-  const hits = [];
-  for (const [pNo, list] of Object.entries(patterns)) {
-    for (let i = 0; i <= list.length - nums.length; i++) {
+// 連続一致 または 飛び飛び一致（maxGap以内）を検索するヘルパー
+function findMatchesInList(list, sub, maxGap) {
+  const res = [];
+  if (sub.length === 0) return res;
+
+  if (maxGap === 0) {
+    for (let i = 0; i <= list.length - sub.length; i++) {
       let ok = true;
-      for (let j = 0; j < nums.length; j++) {
-        if (!list[i + j].nos.includes(nums[j])) {
+      for (let j = 0; j < sub.length; j++) {
+        if (!list[i + j].nos.includes(sub[j])) {
           ok = false;
           break;
         }
       }
-      if (ok) {
-        hits.push({ pattern: pNo, startIdx: i, endIdx: i + nums.length - 1, list });
+      if (ok) res.push({ startIdx: i, endIdx: i + sub.length - 1 });
+    }
+    return res;
+  }
+
+  // 飛び飛びOK（各カードの間の枚数が maxGap 以内）
+  for (let i = 0; i < list.length; i++) {
+    if (!list[i].nos.includes(sub[0])) continue;
+    if (sub.length === 1) {
+      res.push({ startIdx: i, endIdx: i });
+      continue;
+    }
+    const dfs = (depth, prevIdx) => {
+      if (depth === sub.length) {
+        res.push({ startIdx: i, endIdx: prevIdx });
+        return;
       }
+      const maxNext = Math.min(list.length - 1, prevIdx + maxGap + 1);
+      for (let nextIdx = prevIdx + 1; nextIdx <= maxNext; nextIdx++) {
+        if (list[nextIdx].nos.includes(sub[depth])) {
+          dfs(depth + 1, nextIdx);
+        }
+      }
+    };
+    dfs(1, i);
+  }
+  return res;
+}
+
+function searchSingle(nums) {
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const maxGap = isGapMode() ? getMaxGap(false) : 0;
+  const hits = [];
+  for (const [pNo, list] of Object.entries(patterns)) {
+    const matches = findMatchesInList(list, nums, maxGap);
+    for (const m of matches) {
+      hits.push({ pattern: pNo, startIdx: m.startIdx, endIdx: m.endIdx, list });
     }
   }
   return hits;
@@ -687,22 +811,14 @@ function searchMixPairs(nums) {
   const maxSplitLen = 14;
   if (n > maxSplitLen) return { tooLong: true };
 
+  const gapEnabled = isGapMode();
+  const maxGap = gapEnabled ? getMaxGap(true) : 0;
   const matchCache = new Map();
-  function findContinuousMatches(pNo, sub) {
-    const key = pNo + "|" + sub.join(",");
+  function findCachedMatches(pNo, sub) {
+    const key = pNo + "|" + maxGap + "|" + sub.join(",");
     if (matchCache.has(key)) return matchCache.get(key);
     const list = patterns[pNo];
-    const res = [];
-    for (let i = 0; i <= list.length - sub.length; i++) {
-      let ok = true;
-      for (let j = 0; j < sub.length; j++) {
-        if (!list[i + j].nos.includes(sub[j])) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) res.push(i);
-    }
+    const res = findMatchesInList(list, sub, maxGap);
     matchCache.set(key, res);
     return res;
   }
@@ -719,16 +835,37 @@ function searchMixPairs(nums) {
       if ((mask & (1 << i)) === 0) seqA.push(nums[i]);
       else seqB.push(nums[i]);
     }
-    if (seqA.length === 0 || seqB.length === 0) continue;
+    // 通常モードでは片方0枚を除外。飛び飛びOKモードでは「全部同じシリンダー」も許可
+    if (!gapEnabled && (seqA.length === 0 || seqB.length === 0)) continue;
+
+    // 飛び飛びOKで全部同じシリンダー(seqBが空)のケース
+    if (gapEnabled && seqB.length === 0) {
+      for (let p = 1; p <= 12; p++) {
+        const matches = findCachedMatches(String(p), seqA);
+        if (matches.length === 0) continue;
+        const pairNo = getPairPatternNo(p);
+        for (const m of matches) {
+          const a = { pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqA };
+          // 反対側シリンダーは現在位置を同じ位置(pairNo)として扱う
+          const b = { pattern: pairNo, startIdx: m.endIdx, endIdx: m.endIdx, seq: [] };
+          const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
+          const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
+          if (seen.has(key) || seen.has(revKey)) continue;
+          seen.add(key);
+          results.push({ a, b });
+        }
+      }
+      continue;
+    }
 
     const hitsA = [];
     const hitsB = [];
     for (let p = 1; p <= 12; p++) {
-      for (const idx of findContinuousMatches(String(p), seqA)) {
-        hitsA.push({ pattern: p, startIdx: idx, endIdx: idx + seqA.length - 1, seq: seqA });
+      for (const m of findCachedMatches(String(p), seqA)) {
+        hitsA.push({ pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqA });
       }
-      for (const idx of findContinuousMatches(String(p), seqB)) {
-        hitsB.push({ pattern: p, startIdx: idx, endIdx: idx + seqB.length - 1, seq: seqB });
+      for (const m of findCachedMatches(String(p), seqB)) {
+        hitsB.push({ pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqB });
       }
     }
     if (hitsA.length === 0 || hitsB.length === 0) continue;
@@ -866,6 +1003,7 @@ function enterStealth() {
   document.querySelectorAll(".stealth-mode-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.smode === stealthMode);
   });
+  updateStealthLiveBadge();
 }
 
 function exitStealth() {
@@ -985,7 +1123,7 @@ function renderResultsView() {
             <span>選択中：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
             <span>
               <span class="chip">A: ${a.seq.join(" → ")}</span>
-              <span class="chip left">B: ${b.seq.join(" → ")}</span>
+              <span class="chip left">B: ${b.seq.length ? b.seq.join(" → ") : "対配列(推定)"}</span>
             </span>
           </div>
           ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
@@ -1008,7 +1146,7 @@ function renderResultsView() {
     }
 
     const showPairs = lastHits.slice(0, 30);
-    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差${MAX_DIFF}枚以内）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差${MAX_DIFF}枚以内${isGapMode() ? `・間${getMaxGap(true)}枚以内` : ""}）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
     showPairs.forEach(({ a, b }, idx) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
@@ -1022,7 +1160,7 @@ function renderResultsView() {
         </div>
         <div style="margin-bottom:6px;">
           <span class="chip">A: ${a.seq.join(" → ")}</span>
-          <span class="chip left">B: ${b.seq.join(" → ")}</span>
+          <span class="chip left">B: ${b.seq.length ? b.seq.join(" → ") : "対配列(推定)"}</span>
         </div>
         ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
         <div class="pair-grid">
@@ -1076,7 +1214,7 @@ function renderResultsView() {
     return;
   }
 
-  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件 — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
+  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件${isGapMode() ? `（間${getMaxGap(false)}枚以内）` : ""} — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
   lastHits.forEach((h, idx) => {
     const startPos = h.list[h.startIdx].pos;
     const endPos = h.list[h.endIdx].pos;
@@ -1098,6 +1236,9 @@ function applyTabUI() {
   const searchBtn = document.getElementById("searchBtn");
   const modeHint = document.getElementById("modeHint");
   const seqInput = document.getElementById("seqInput");
+  const gapTxt = isGapMode()
+    ? `【飛び飛びOK中：間${getMaxGap(currentSide === "mix")}枚以内（1人max=${getMaxPerPerson() || 21}枚基準）】`
+    : "";
 
   document.querySelectorAll(".tab").forEach(t => {
     t.classList.toggle("active", t.dataset.side === currentSide);
@@ -1108,7 +1249,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = `左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
+    modeHint.textContent = `${gapTxt}左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
@@ -1118,8 +1259,9 @@ function applyTabUI() {
     searchBtn.textContent = "検索";
     searchBtn.classList.remove("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = `単体検索モード：候補に「次の★まであと何枚（＋左右差最大${MAX_DIFF}枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。`;
+    modeHint.textContent = `${gapTxt}単体検索モード：候補に「次の★まであと何枚（＋左右差最大${MAX_DIFF}枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。`;
   }
+  updateLiveMatchBadge();
 }
 
 function searchAndRender(keepSelected = false) {
@@ -1129,6 +1271,7 @@ function searchAndRender(keepSelected = false) {
   if (!keepSelected) selectedIndex = null;
   lastHits = [];
   saveAppState();
+  updateLiveMatchBadge();
 
   if (!window.AIKATSU_PATTERNS) {
     panel.innerHTML = `<div class="muted">data.js が読み込まれていません。index.html と同じフォルダに data.js を配置してください。</div>`;
@@ -1147,8 +1290,9 @@ function searchAndRender(keepSelected = false) {
   }
 
   if (currentSide === "mix") {
-    if (nums.length < 4) {
-      panel.innerHTML = `<div class="muted">左右ミックス特定は、誤ヒットを減らすため <b>4枚以上</b>（例: 6〜8枚）の入力をおすすめします。</div>`;
+    const minNeeded = isGapMode() ? 2 : 4;
+    if (nums.length < minNeeded) {
+      panel.innerHTML = `<div class="muted">左右ミックス特定は、誤ヒットを減らすため <b>${minNeeded}枚以上</b> の入力をおすすめします。</div>`;
       return;
     }
     const pairs = searchMixPairs(nums);
@@ -1200,6 +1344,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
   document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
   document.getElementById("stealthSpinBtn").addEventListener("click", runStealthSpin);
+  document.getElementById("stealthInput").addEventListener("input", updateStealthLiveBadge);
   document.getElementById("stealthInput").addEventListener("keydown", e => {
     if (e.key === "Enter") runStealthSpin();
   });
@@ -1209,6 +1354,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll(".stealth-mode-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.smode === stealthMode);
       });
+      updateStealthLiveBadge();
     });
   });
 
@@ -1225,13 +1371,24 @@ document.addEventListener("DOMContentLoaded", () => {
     saveAppState();
     if (currentSide === "all" || lastHits.length > 0) renderResultsView();
   });
+  document.getElementById("gapMode").addEventListener("change", () => {
+    saveAppState();
+    applyTabUI();
+    searchAndRender(false);
+  });
   maxPerPerson.addEventListener("input", () => {
     saveAppState();
-    if (currentSide === "all" || lastHits.length > 0) renderResultsView();
+    applyTabUI();
+    if (isGapMode()) {
+      searchAndRender(false);
+    } else if (currentSide === "all" || lastHits.length > 0) {
+      renderResultsView();
+    }
   });
   seqInput.addEventListener("input", () => {
     state[currentSide] = seqInput.value;
     saveAppState();
+    updateLiveMatchBadge();
   });
   seqInput.addEventListener("keydown", e => {
     if (e.key === "Enter") searchAndRender(false);
@@ -1242,6 +1399,7 @@ document.addEventListener("DOMContentLoaded", () => {
     lastHits = [];
     selectedIndex = null;
     saveAppState();
+    updateLiveMatchBadge();
     if (currentSide === "all") {
       renderAllPatternsView();
     } else {
