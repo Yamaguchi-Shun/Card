@@ -381,7 +381,7 @@ let allMainPattern = 1;
 let allPairPattern = 2;
 let savedSlots = [];
 let spinTimer = null;
-let stealthMode = "1c"; // "1c" (単体) or "2c" (左右ランダム)
+let stealthMode = "1c"; // "1c" (単体) or "2c" (左右ランダム・2シリ合計)
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
@@ -566,7 +566,7 @@ function buildNextStarInfo(afterList) {
     </div>`;
 }
 
-// 左右ミックス特定用：AとB両方の現在位置から「どちらか先に★が来るまで」の合計枚数・人数目安を算出
+// 左右ミックス特定用：それぞれの現在位置のズレをそのまま反映（remSelfBefore + remOtherBefore + 1）
 function buildMixStarSummary(afterA, afterB, patternA, patternB) {
   const idxA = afterA.findIndex(c => c.star);
   const idxB = afterB.findIndex(c => c.star);
@@ -574,24 +574,41 @@ function buildMixStarSummary(afterA, afterB, patternA, patternB) {
     return `<div class="mix-summary">★パラレル：左右どちらも残り配列になし</div>`;
   }
 
-  const distA = idxA === -1 ? Infinity : idxA + 1;
-  const distB = idxB === -1 ? Infinity : idxB + 1;
-  const minDist = Math.min(distA, distB);
-  const nearLabel = distA <= distB ? `パターン${patternA}` : `パターン${patternB}`;
-  const minTotal = minDist + Math.max(0, minDist - MAX_DIFF);
-  const maxTotal = minDist + (minDist + MAX_DIFF);
+  const posA = idxA === -1 ? Infinity : afterA[idxA].pos;
+  const posB = idxB === -1 ? Infinity : afterB[idxB].pos;
+
+  // 最後に出たカードの位置（残り配列の先頭pos - 1）
+  const curA = afterA.length > 0 ? afterA[0].pos - 1 : 100;
+  const curB = afterB.length > 0 ? afterB[0].pos - 1 : 100;
+
+  let starPos, nearLabel, selfCur, otherCur;
+  if (posA <= posB) {
+    starPos = posA;
+    nearLabel = `パターン${patternA}`;
+    selfCur = curA;
+    otherCur = curB;
+  } else {
+    starPos = posB;
+    nearLabel = `パターン${patternB}`;
+    selfCur = curB;
+    otherCur = curA;
+  }
+
+  const remSelfBefore = Math.max(0, starPos - selfCur - 1);
+  const remOtherBefore = Math.max(0, starPos - otherCur - 1);
+  const totalEst = remSelfBefore + remOtherBefore + 1;
   const maxPer = getMaxPerPerson();
 
   let peopleHtml = "";
   if (maxPer) {
-    const minP = Math.ceil(minTotal / maxPer);
-    const maxP = Math.ceil(maxTotal / maxPer);
+    const minP = Math.ceil(totalEst / maxPer);
+    const maxP = Math.ceil((totalEst + MAX_DIFF) / maxPer);
     const pText = minP === maxP ? `約${minP}人` : `${minP}〜${maxP}人`;
     peopleHtml = `<span class="people-badge">あと ${pText}（max${maxPer}枚）</span>`;
   }
 
   return `<div class="mix-summary">
-    早い方の★（${nearLabel}）まで：片側 <b>${minDist}枚</b> ／ 左右合計目安 <b>${minTotal}〜${maxTotal}枚</b>${peopleHtml}
+    早い方の★（${nearLabel}・${starPos}番目）まで：合計 <b>${totalEst}枚</b>（${remSelfBefore}+${remOtherBefore}+1）${peopleHtml}
   </div>`;
 }
 
@@ -732,7 +749,7 @@ function searchMixPairs(nums) {
   return results;
 }
 
-// ステルスモード：MODE 1 (1シリンダー) / MODE 2 (2シリンダーランダム) で数字だけ出す
+// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す
 function runStealthSpin() {
   const inputVal = document.getElementById("stealthInput").value;
   const nums = parseInput(inputVal);
@@ -752,8 +769,8 @@ function runStealthSpin() {
     return;
   }
 
-  let dists = [];
   let hasMatch = false;
+  let results = []; // { mainNum, subText }
 
   if (stealthMode === "2c") {
     const pairs = searchMixPairs(nums);
@@ -764,26 +781,48 @@ function runStealthSpin() {
       return;
     }
     hasMatch = pairs.length > 0;
-    dists = pairs.map(({ a, b }) => {
+    const raw = pairs.map(({ a, b }) => {
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
-      const idxA = listA.slice(a.endIdx + 1).findIndex(c => c.star);
-      const idxB = listB.slice(b.endIdx + 1).findIndex(c => c.star);
-      const dA = idxA === -1 ? Infinity : idxA + 1;
-      const dB = idxB === -1 ? Infinity : idxB + 1;
-      const m = Math.min(dA, dB);
-      return m === Infinity ? null : m;
-    }).filter(d => d !== null);
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      const idxA = afterA.findIndex(c => c.star);
+      const idxB = afterB.findIndex(c => c.star);
+      if (idxA === -1 && idxB === -1) return null;
+
+      const posA = idxA === -1 ? Infinity : afterA[idxA].pos;
+      const posB = idxB === -1 ? Infinity : afterB[idxB].pos;
+      const curA = listA[a.endIdx].pos;
+      const curB = listB[b.endIdx].pos;
+
+      const starPos = Math.min(posA, posB);
+      const remA = Math.max(0, starPos - curA - 1);
+      const remB = Math.max(0, starPos - curB - 1);
+      const totalEst = remA + remB + 1;
+
+      return {
+        mainNum: totalEst,
+        subText: `${remA}+${remB}+1`
+      };
+    }).filter(x => x !== null);
+
+    const seenNum = new Set();
+    raw.sort((x, y) => x.mainNum - y.mainNum).forEach(item => {
+      if (!seenNum.has(item.mainNum)) {
+        seenNum.add(item.mainNum);
+        results.push(item);
+      }
+    });
   } else {
     const hits = searchSingle(nums);
     hasMatch = hits.length > 0;
-    dists = hits.map(h => {
+    const dists = hits.map(h => {
       const idx = h.list.slice(h.endIdx + 1).findIndex(c => c.star);
       return idx === -1 ? null : idx + 1;
     }).filter(d => d !== null);
+    const uniqueDists = [...new Set(dists)].sort((a, b) => a - b);
+    results = uniqueDists.map(d => ({ mainNum: d, subText: String(d) }));
   }
-
-  const uniqueDists = [...new Set(dists)].sort((a, b) => a - b);
 
   reel0.classList.add("spinning");
   reel1.classList.add("spinning");
@@ -800,15 +839,19 @@ function runStealthSpin() {
       reel0.classList.remove("spinning");
       reel1.classList.remove("spinning");
 
-      if (uniqueDists.length === 0) {
+      if (results.length === 0) {
         reel0.textContent = "0";
         reel1.textContent = "0";
         sub.textContent = hasMatch ? "NO" : "--";
       } else {
-        const first = String(uniqueDists[0]).padStart(2, "0").slice(-2);
+        const first = String(results[0].mainNum).padStart(2, "0").slice(-2);
         reel0.textContent = first[0];
         reel1.textContent = first[1];
-        sub.textContent = uniqueDists.length > 1 ? uniqueDists.join(" / ") : "";
+        if (stealthMode === "2c") {
+          sub.textContent = results.map(r => r.subText).slice(0, 4).join(" / ");
+        } else {
+          sub.textContent = results.length > 1 ? results.map(r => r.subText).join(" / ") : "";
+        }
       }
     }
   }, 45);
@@ -1065,7 +1108,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
-    modeHint.textContent = `左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まであと何枚・何人」を表示します。`;
+    modeHint.textContent = `左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
