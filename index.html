@@ -676,4 +676,814 @@ function buildMixStarSummary(afterA, afterB, patternA, patternB) {
   let starPos, nearLabel, selfCur, otherCur;
   if (posA <= posB) {
     starPos = posA;
-    nearLabel =
+    nearLabel = `パターン${patternA}`;
+    selfCur = curA;
+    otherCur = curB;
+  } else {
+    starPos = posB;
+    nearLabel = `パターン${patternB}`;
+    selfCur = curB;
+    otherCur = curA;
+  }
+
+  const remSelfBefore = Math.max(0, starPos - selfCur - 1);
+  const remOtherBefore = Math.max(0, starPos - otherCur - 1);
+  const totalEst = remSelfBefore + remOtherBefore + 1;
+  const maxPer = getMaxPerPerson();
+
+  let peopleHtml = "";
+  if (maxPer) {
+    const minP = Math.ceil(totalEst / maxPer);
+    const maxP = Math.ceil((totalEst + MAX_DIFF) / maxPer);
+    const pText = minP === maxP ? `約${minP}人` : `${minP}〜${maxP}人`;
+    peopleHtml = `<span class="people-badge">あと ${pText}（max${maxPer}枚）</span>`;
+  }
+
+  return `<div class="mix-summary">
+    早い方の★（${nearLabel}・${starPos}番目）まで：合計 <b>${totalEst}枚</b>（${remSelfBefore}+${remOtherBefore}+1）${peopleHtml}
+  </div>`;
+}
+
+// startPos〜100番目までを描画（matchNums を渡すと該当番号の行を黄色ハイライト）
+function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
+  let rows = list.filter(x => x.pos >= startPos);
+  if (onlyHigh) {
+    rows = rows.filter(x => x.rarity === "ER" || x.rarity === "PR");
+  }
+
+  if (rows.length === 0) {
+    return `<span class="muted">該当するカードはありません。</span>`;
+  }
+
+  const maxPer = getMaxPerPerson();
+  const matchSet = new Set(matchNums);
+  let html = `<table>
+    <thead><tr><th>位置</th><th>画像</th><th>No.</th><th>レア</th><th>カード名</th></tr></thead>
+    <tbody>`;
+  for (const c of rows) {
+    const isNext = nextPos !== null && c.pos === nextPos;
+    const isPast = nextPos !== null && c.pos < nextPos;
+    const isMatch = matchSet.size > 0 && c.nos.some(n => matchSet.has(n));
+    const caption = `${c.rawNo} ${c.name} (${c.rarity}${c.star ? "★" : ""})`.replace(/"/g, "&quot;");
+    const imgsHtml = c.nos.map(n => {
+      const url = getCardImageUrl(n, c.rarity, c.star);
+      return `<img class="card-img" src="${url}" alt="${c.name}" data-caption="${caption}" loading="lazy" onerror="this.style.display='none'">`;
+    }).join("");
+
+    let posSub = "";
+    if (maxPer && nextPos !== null && c.pos >= nextPos) {
+      const distFromNext = c.pos - nextPos + 1;
+      const minTotal = distFromNext + Math.max(0, distFromNext - MAX_DIFF);
+      const maxTotal = distFromNext + (distFromNext + MAX_DIFF);
+      const minP = Math.ceil(minTotal / maxPer);
+      const maxP = Math.ceil(maxTotal / maxPer);
+      posSub = `<span class="pos-people">${minP === maxP ? minP : minP + "〜" + maxP}人目</span>`;
+    }
+
+    html += `<tr class="${isNext ? "cur" : ""} ${isPast ? "past-row" : ""} ${isMatch ? "match-row" : ""} ${c.star ? "star-row" : ""}">
+      <td>${c.pos}${isNext ? " (次)" : ""}${posSub}</td>
+      <td><div class="img-cell">${imgsHtml}</div></td>
+      <td class="ellipsis-cell" title="${c.rawNo}">${c.rawNo}</td>
+      <td>${getBadgeHtml(c)}</td>
+      <td class="ellipsis-cell" title="${c.name}">${c.name}</td>
+    </tr>`;
+  }
+  html += `</tbody></table>`;
+  return html;
+}
+
+// 連続一致（通常）または「通常光り物のみ（!c.star）・間に他の通常光り物が挟まらない・maxGap以内」を検索
+function findMatchesInList(list, sub, maxGap) {
+  const res = [];
+  if (sub.length === 0) return res;
+
+  if (maxGap === 0) {
+    for (let i = 0; i <= list.length - sub.length; i++) {
+      let ok = true;
+      for (let j = 0; j < sub.length; j++) {
+        if (!list[i + j].nos.includes(sub[j])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) res.push({ startIdx: i, endIdx: i + sub.length - 1 });
+    }
+    return res;
+  }
+
+  // 飛び飛びOKモード：通常の光り物（!c.star && ER/PR）だけを抜き出して連続照合＋間隔上限チェック
+  const highs = [];
+  for (let idx = 0; idx < list.length; idx++) {
+    if (isNormalHigh(list[idx])) {
+      highs.push({ origIdx: idx, card: list[idx] });
+    }
+  }
+
+  for (let i = 0; i <= highs.length - sub.length; i++) {
+    let ok = true;
+    for (let j = 0; j < sub.length; j++) {
+      if (!highs[i + j].card.nos.includes(sub[j])) {
+        ok = false;
+        break;
+      }
+      if (j > 0) {
+        const diff = highs[i + j].card.pos - highs[i + j - 1].card.pos;
+        if (diff > maxGap + 1) {
+          ok = false;
+          break;
+        }
+      }
+    }
+    if (ok) {
+      res.push({
+        startIdx: highs[i].origIdx,
+        endIdx: highs[i + sub.length - 1].origIdx
+      });
+    }
+  }
+  return res;
+}
+
+function searchSingle(nums) {
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const maxGap = isGapMode() ? getMaxGap(false) : 0;
+  const hits = [];
+  for (const [pNo, list] of Object.entries(patterns)) {
+    const matches = findMatchesInList(list, nums, maxGap);
+    for (const m of matches) {
+      hits.push({ pattern: pNo, startIdx: m.startIdx, endIdx: m.endIdx, list });
+    }
+  }
+  return hits;
+}
+
+function searchMixPairs(nums) {
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const n = nums.length;
+  if (n < 2) return [];
+  const maxSplitLen = 14;
+  if (n > maxSplitLen) return { tooLong: true };
+
+  const gapEnabled = isGapMode();
+  const maxGap = gapEnabled ? getMaxGap(true) : 0;
+  const matchCache = new Map();
+  function findCachedMatches(pNo, sub) {
+    const key = pNo + "|" + maxGap + "|" + sub.join(",");
+    if (matchCache.has(key)) return matchCache.get(key);
+    const list = patterns[pNo];
+    const res = findMatchesInList(list, sub, maxGap);
+    matchCache.set(key, res);
+    return res;
+  }
+
+  const results = [];
+  const seen = new Set();
+  const totalMasks = 1 << n;
+
+  for (let mask = 0; mask < totalMasks; mask++) {
+    if ((mask & 1) !== 0) continue;
+    const seqA = [];
+    const seqB = [];
+    for (let i = 0; i < n; i++) {
+      if ((mask & (1 << i)) === 0) seqA.push(nums[i]);
+      else seqB.push(nums[i]);
+    }
+    // 通常モードでは片方0枚を除外。飛び飛びOKモードでは「全部同じシリンダー」も許可
+    if (!gapEnabled && (seqA.length === 0 || seqB.length === 0)) continue;
+
+    // 飛び飛びOKで全部同じシリンダー(seqBが空)のケース
+    if (gapEnabled && seqB.length === 0) {
+      for (let p = 1; p <= 12; p++) {
+        const matches = findCachedMatches(String(p), seqA);
+        if (matches.length === 0) continue;
+        const pairNo = getPairPatternNo(p);
+        for (const m of matches) {
+          const a = { pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqA };
+          const b = { pattern: pairNo, startIdx: m.endIdx, endIdx: m.endIdx, seq: [] };
+          const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
+          const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
+          if (seen.has(key) || seen.has(revKey)) continue;
+          seen.add(key);
+          results.push({ a, b });
+        }
+      }
+      continue;
+    }
+
+    const hitsA = [];
+    const hitsB = [];
+    for (let p = 1; p <= 12; p++) {
+      for (const m of findCachedMatches(String(p), seqA)) {
+        hitsA.push({ pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqA });
+      }
+      for (const m of findCachedMatches(String(p), seqB)) {
+        hitsB.push({ pattern: p, startIdx: m.startIdx, endIdx: m.endIdx, seq: seqB });
+      }
+    }
+    if (hitsA.length === 0 || hitsB.length === 0) continue;
+
+    for (const a of hitsA) {
+      for (const b of hitsB) {
+        if (a.pattern === b.pattern) continue;
+        if (Math.abs(a.endIdx - b.endIdx) > MAX_DIFF) continue;
+
+        const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
+        const revKey = `${b.pattern}:${b.startIdx}-${b.endIdx}|${a.pattern}:${a.startIdx}-${a.endIdx}`;
+        if (seen.has(key) || seen.has(revKey)) continue;
+        seen.add(key);
+        results.push({ a, b });
+      }
+    }
+  }
+  return results;
+}
+
+// ステルスモード：MODE 1 (片側枚数) / MODE 2 (A+Bのズレ反映合計 remA+remB+1) で数字だけ出す
+function runStealthSpin() {
+  const inputVal = document.getElementById("stealthInput").value;
+  const nums = parseInput(inputVal);
+  const reel0 = document.getElementById("reel0");
+  const reel1 = document.getElementById("reel1");
+  const sub = document.getElementById("stealthSub");
+
+  if (spinTimer) {
+    clearInterval(spinTimer);
+    spinTimer = null;
+  }
+
+  if (!window.AIKATSU_PATTERNS || nums.length === 0) {
+    reel0.textContent = "-";
+    reel1.textContent = "-";
+    sub.textContent = "";
+    return;
+  }
+
+  let hasMatch = false;
+  let results = []; // { mainNum, subText }
+
+  if (stealthMode === "2c") {
+    const pairs = searchMixPairs(nums);
+    if (pairs && pairs.tooLong) {
+      reel0.textContent = "-";
+      reel1.textContent = "-";
+      sub.textContent = "MAX 14";
+      return;
+    }
+    hasMatch = pairs.length > 0;
+    const raw = pairs.map(({ a, b }) => {
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      const idxA = afterA.findIndex(c => c.star);
+      const idxB = afterB.findIndex(c => c.star);
+      if (idxA === -1 && idxB === -1) return null;
+
+      const posA = idxA === -1 ? Infinity : afterA[idxA].pos;
+      const posB = idxB === -1 ? Infinity : afterB[idxB].pos;
+      const curA = listA[a.endIdx].pos;
+      const curB = listB[b.endIdx].pos;
+
+      const starPos = Math.min(posA, posB);
+      const remA = Math.max(0, starPos - curA - 1);
+      const remB = Math.max(0, starPos - curB - 1);
+      const totalEst = remA + remB + 1;
+
+      return {
+        mainNum: totalEst,
+        subText: `${remA}+${remB}+1`
+      };
+    }).filter(x => x !== null);
+
+    const seenNum = new Set();
+    raw.sort((x, y) => x.mainNum - y.mainNum).forEach(item => {
+      if (!seenNum.has(item.mainNum)) {
+        seenNum.add(item.mainNum);
+        results.push(item);
+      }
+    });
+  } else {
+    const hits = searchSingle(nums);
+    hasMatch = hits.length > 0;
+    const dists = hits.map(h => {
+      const idx = h.list.slice(h.endIdx + 1).findIndex(c => c.star);
+      return idx === -1 ? null : idx + 1;
+    }).filter(d => d !== null);
+    const uniqueDists = [...new Set(dists)].sort((a, b) => a - b);
+    results = uniqueDists.map(d => ({ mainNum: d, subText: String(d) }));
+  }
+
+  reel0.classList.add("spinning");
+  reel1.classList.add("spinning");
+  sub.textContent = "";
+
+  let ticks = 0;
+  spinTimer = setInterval(() => {
+    reel0.textContent = Math.floor(Math.random() * 10);
+    reel1.textContent = Math.floor(Math.random() * 10);
+    ticks++;
+    if (ticks >= 14) {
+      clearInterval(spinTimer);
+      spinTimer = null;
+      reel0.classList.remove("spinning");
+      reel1.classList.remove("spinning");
+
+      if (results.length === 0) {
+        reel0.textContent = "0";
+        reel1.textContent = "0";
+        sub.textContent = hasMatch ? "NO" : "--";
+      } else {
+        const first = String(results[0].mainNum).padStart(2, "0").slice(-2);
+        reel0.textContent = first[0];
+        reel1.textContent = first[1];
+        if (stealthMode === "2c") {
+          sub.textContent = results.map(r => r.subText).slice(0, 4).join(" / ");
+        } else {
+          sub.textContent = results.length > 1 ? results.map(r => r.subText).join(" / ") : "";
+        }
+      }
+    }
+  }, 45);
+}
+
+function enterStealth() {
+  document.getElementById("normalView").style.display = "none";
+  document.getElementById("stealthView").style.display = "block";
+  document.title = "Number Slot";
+  document.getElementById("stealthInput").value = document.getElementById("seqInput").value;
+  stealthMode = currentSide === "mix" ? "2c" : "1c";
+  document.querySelectorAll(".stealth-mode-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.smode === stealthMode);
+  });
+  updateStealthLiveBadge();
+}
+
+function exitStealth() {
+  if (spinTimer) {
+    clearInterval(spinTimer);
+    spinTimer = null;
+  }
+  document.getElementById("stealthView").style.display = "none";
+  document.getElementById("normalView").style.display = "block";
+  document.title = "アイカツ！アンコール 2弾 配列検索ツール";
+}
+
+function openModal(src, caption) {
+  const modal = document.getElementById("imgModal");
+  document.getElementById("modalImg").src = src;
+  document.getElementById("modalCaption").textContent = caption || "";
+  modal.classList.add("open");
+}
+
+function closeModal() {
+  const modal = document.getElementById("imgModal");
+  modal.classList.remove("open");
+  document.getElementById("modalImg").src = "";
+}
+
+function renderAllPatternsView() {
+  const panel = document.getElementById("resultPanel");
+  const onlyHigh = document.getElementById("onlyHigh").checked;
+  const patterns = window.AIKATSU_PATTERNS || {};
+  const listA = patterns[String(allMainPattern)];
+  const listB = patterns[String(allPairPattern)];
+
+  if (!listA) {
+    panel.innerHTML = `<div class="muted">data.js が読み込まれていないか、該当するパターン（1〜12）がありません。</div>`;
+    return;
+  }
+
+  const searchNums = parseInput(document.getElementById("seqInput").value);
+  let statusText = "1〜100番目を横揃え表示中（上の入力欄で番号を入れると該当箇所を黄色でハイライトし、次の★までの枚数・人数を表示します）";
+  let starSummaryA = "";
+  let starSummaryB = "";
+
+  if (searchNums.length > 0) {
+    const matchSet = new Set(searchNums);
+    const hitsA = listA.filter(c => c.nos.some(n => matchSet.has(n)));
+    const hitsB = listB ? listB.filter(c => c.nos.some(n => matchSet.has(n))) : [];
+
+    statusText = `検索番号: <b>${searchNums.join(", ")}</b> ／ パターン ${allMainPattern}: <b>${hitsA.length}件</b>・パターン ${allPairPattern}: <b>${hitsB.length}件</b> を黄色でハイライト中`;
+
+    const buildAllStarText = (list, hits, pNo) => {
+      if (hits.length === 0) return "";
+      return hits.map(h => {
+        const after = list.filter(x => x.pos > h.pos);
+        return `<div style="margin-top:4px;">
+          <div class="muted" style="font-size:12px;"><b>パターン${pNo}・${h.pos}番目</b>（${h.rawNo}）から：</div>
+          ${buildNextStarInfo(after)}
+        </div>`;
+      }).join("");
+    };
+
+    starSummaryA = buildAllStarText(listA, hitsA, allMainPattern);
+    starSummaryB = listB ? buildAllStarText(listB, hitsB, allPairPattern) : "";
+  }
+
+  panel.innerHTML = `
+    <div class="detail-bar">
+      <span class="muted">${statusText}</span>
+    </div>
+    ${(starSummaryA || starSummaryB) ? `<div style="margin-bottom:10px;">${starSummaryA}${starSummaryB}</div>` : ""}
+    <div class="pair-grid">
+      <div class="pair-col main-col">
+        <div class="pair-col-title">
+          <span>パターン ${allMainPattern}（1〜100）</span>
+          <select id="allMainSelect" class="pair-select">${buildPatternOptions(allMainPattern)}</select>
+        </div>
+        ${buildCardRows(listA, 1, null, onlyHigh, searchNums)}
+      </div>
+      <div class="pair-col sub-col">
+        <div class="pair-col-title">
+          <span>対配列：パターン ${allPairPattern}（1〜100）</span>
+          <select id="allPairSelect" class="pair-select">${buildPatternOptions(allPairPattern)}</select>
+        </div>
+        ${listB ? buildCardRows(listB, 1, null, onlyHigh, searchNums) : `<span class="muted">対配列データなし</span>`}
+      </div>
+    </div>`;
+}
+
+function renderResultsView() {
+  const panel = document.getElementById("resultPanel");
+  const onlyHigh = document.getElementById("onlyHigh").checked;
+
+  if (currentSide === "all") {
+    renderAllPatternsView();
+    return;
+  }
+
+  const nums = parseInput(document.getElementById("seqInput").value);
+
+  if (currentSide === "mix") {
+    if (selectedIndex !== null && lastHits[selectedIndex]) {
+      const { a, b } = lastHits[selectedIndex];
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      const nextA = listA[a.endIdx].pos + 1;
+      const nextB = listB[b.endIdx].pos + 1;
+      const alignStart = Math.max(1, Math.min(nextA, nextB) - 3);
+
+      panel.innerHTML = `
+        <div class="detail-bar">
+          <button class="sub" id="backToListBtn">← 候補一覧に戻る</button>
+          <span class="muted">${alignStart}番目〜（横の番号を揃えて表示）</span>
+        </div>
+        <div class="hit">
+          <div class="hit-head">
+            <span>選択中：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b></span>
+            <span>
+              <span class="chip">A: ${a.seq.join(" → ")}</span>
+              <span class="chip left">B: ${b.seq.length ? b.seq.join(" → ") : "対配列(推定)"}</span>
+            </span>
+          </div>
+          ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
+          <div class="pair-grid">
+            <div class="pair-col main-col">
+              <div class="pair-col-title">
+                <span>パターン ${a.pattern}（次: ${nextA}番目）</span>
+              </div>
+              ${buildCardRows(listA, alignStart, nextA, onlyHigh)}
+            </div>
+            <div class="pair-col sub-col">
+              <div class="pair-col-title">
+                <span>パターン ${b.pattern}（次: ${nextB}番目）</span>
+              </div>
+              ${buildCardRows(listB, alignStart, nextB, onlyHigh)}
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const showPairs = lastHits.slice(0, 30);
+    let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ 見つかった対（位置差${MAX_DIFF}枚以内${isGapMode() ? `・通常光り物のみ・間${getMaxGap(true)}枚以内` : ""}）: ${lastHits.length}組${lastHits.length > 30 ? "（先頭30組を表示中）" : ""}</div>`;
+    showPairs.forEach(({ a, b }, idx) => {
+      const listA = window.AIKATSU_PATTERNS[a.pattern];
+      const listB = window.AIKATSU_PATTERNS[b.pattern];
+      const afterA = listA.slice(a.endIdx + 1);
+      const afterB = listB.slice(b.endIdx + 1);
+      const diff = Math.abs(a.endIdx - b.endIdx);
+      html += `<div class="hit clickable" data-hit-idx="${idx}">
+        <div class="hit-head">
+          <span>ペア候補 ${idx + 1}：パターン <b>${a.pattern}</b> ＆ パターン <b>${b.pattern}</b>（差: ${diff}枚）</span>
+          <span class="select-note">タップして全件を見る →</span>
+        </div>
+        <div style="margin-bottom:6px;">
+          <span class="chip">A: ${a.seq.join(" → ")}</span>
+          <span class="chip left">B: ${b.seq.length ? b.seq.join(" → ") : "対配列(推定)"}</span>
+        </div>
+        ${buildMixStarSummary(afterA, afterB, a.pattern, b.pattern)}
+        <div class="pair-grid">
+          <div class="pair-col main-col">
+            <div class="muted" style="font-weight:700; margin-bottom:4px;">パターン ${a.pattern}（残り${afterA.length}枚）</div>
+            ${buildNextStarInfo(afterA)}
+          </div>
+          <div class="pair-col sub-col">
+            <div class="muted" style="font-weight:700; margin-bottom:4px;">パターン ${b.pattern}（残り${afterB.length}枚）</div>
+            ${buildNextStarInfo(afterB)}
+          </div>
+        </div>
+      </div>`;
+    });
+    panel.innerHTML = html;
+    return;
+  }
+
+  if (selectedIndex !== null && lastHits[selectedIndex]) {
+    const h = lastHits[selectedIndex];
+    const startPos = h.list[h.startIdx].pos;
+    const endPos = h.list[h.endIdx].pos;
+    const nextPos = endPos + 1;
+    const alignStart = Math.max(1, nextPos - 3);
+    const after = h.list.slice(h.endIdx + 1);
+    const pairNo = getPairPatternNo(h.pattern);
+    const pairList = pairNo ? window.AIKATSU_PATTERNS[String(pairNo)] : null;
+
+    panel.innerHTML = `
+      <div class="detail-bar">
+        <button class="sub" id="backToListBtn">← 候補一覧に戻る</button>
+        <span class="muted">${alignStart}番目〜（左右の位置番号を揃えて表示）</span>
+      </div>
+      ${buildNextStarInfo(after)}
+      <div class="pair-grid" style="margin-top:8px;">
+        <div class="pair-col main-col">
+          <div class="pair-col-title">
+            <span>確定配列：パターン ${h.pattern}（${startPos}〜${endPos}番目）</span>
+            <span class="muted">残り ${after.length}枚</span>
+          </div>
+          ${buildCardRows(h.list, alignStart, nextPos, onlyHigh)}
+        </div>
+        <div class="pair-col sub-col">
+          <div class="pair-col-title">
+            <span>対配列：パターン ${pairNo || "-"}</span>
+            <span class="muted">${alignStart}番目〜</span>
+          </div>
+          ${pairList ? buildCardRows(pairList, alignStart, null, onlyHigh) : `<span class="muted">対配列データなし</span>`}
+        </div>
+      </div>`;
+    return;
+  }
+
+  let html = `<div class="muted" style="margin-bottom:8px;">入力: ${nums.join(" → ")} ／ ヒット件数: ${lastHits.length}件${isGapMode() ? `（通常光り物のみ・間${getMaxGap(false)}枚以内）` : ""} — 候補をクリックすると、確定配列と対配列の両方を並べて表示します。</div>`;
+  lastHits.forEach((h, idx) => {
+    const startPos = h.list[h.startIdx].pos;
+    const endPos = h.list[h.endIdx].pos;
+    const after = h.list.slice(h.endIdx + 1);
+    const pairNo = getPairPatternNo(h.pattern);
+
+    html += `<div class="hit clickable" data-hit-idx="${idx}">
+      <div class="hit-head">
+        <span>パターン ${h.pattern}（${startPos}〜${endPos}番目 ／ 残り${after.length}枚）${pairNo ? ` <span class="muted">／ 対: パターン ${pairNo}</span>` : ""}</span>
+        <span class="select-note">タップして両方見る →</span>
+      </div>
+      ${buildNextStarInfo(after)}
+    </div>`;
+  });
+  panel.innerHTML = html;
+}
+
+function applyTabUI() {
+  const searchBtn = document.getElementById("searchBtn");
+  const modeHint = document.getElementById("modeHint");
+  const seqInput = document.getElementById("seqInput");
+  const gapTxt = isGapMode()
+    ? `【飛び飛びOK中：通常ER/PRのみ・間に他光り物なし・間${getMaxGap(currentSide === "mix")}枚以内（1人max=${getMaxPerPerson() || 21}枚基準）】`
+    : "";
+
+  document.querySelectorAll(".tab").forEach(t => {
+    t.classList.toggle("active", t.dataset.side === currentSide);
+  });
+  seqInput.value = state[currentSide] || "";
+
+  if (currentSide === "mix") {
+    searchBtn.textContent = "対の配列を特定";
+    searchBtn.classList.add("mix-btn");
+    seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
+    modeHint.textContent = `${gapTxt}左右ミックス特定モード：右・左がランダムに混ざった順に入力すると、位置の差が${MAX_DIFF}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
+  } else if (currentSide === "all") {
+    searchBtn.textContent = "配列内を検索";
+    searchBtn.classList.remove("mix-btn");
+    seqInput.placeholder = "表示中の配列から探したいカード番号を入力（例: 62 58）";
+    modeHint.textContent = "全配列比較モード：下のプルダウンで左右のパターンを選べます。上の入力欄に番号を入れて検索すると、該当箇所を黄色でハイライトし、次の★までの枚数・人数を表示します。";
+  } else {
+    searchBtn.textContent = "検索";
+    searchBtn.classList.remove("mix-btn");
+    seqInput.placeholder = "出た番号をスペース/カンマ区切りで入力（例: 36 35 61）";
+    modeHint.textContent = `${gapTxt}単体検索モード：候補に「次の★まであと何枚（＋左右差最大${MAX_DIFF}枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を同じ位置番号で横揃えして表示します。`;
+  }
+  updateLiveMatchBadge();
+}
+
+function searchAndRender(keepSelected = false) {
+  const panel = document.getElementById("resultPanel");
+  const inputVal = document.getElementById("seqInput").value;
+  state[currentSide] = inputVal;
+  if (!keepSelected) selectedIndex = null;
+  lastHits = [];
+  saveAppState();
+  updateLiveMatchBadge();
+
+  if (!window.AIKATSU_PATTERNS) {
+    panel.innerHTML = `<div class="muted">data.js が読み込まれていません。index.html と同じフォルダに data.js を配置してください。</div>`;
+    return;
+  }
+
+  if (currentSide === "all") {
+    renderAllPatternsView();
+    return;
+  }
+
+  const nums = parseInput(inputVal);
+  if (nums.length === 0) {
+    panel.innerHTML = `<div class="muted">番号を入力して「検索」を押してください。</div>`;
+    return;
+  }
+
+  if (currentSide === "mix") {
+    const minNeeded = isGapMode() ? 2 : 4;
+    if (nums.length < minNeeded) {
+      panel.innerHTML = `<div class="muted">左右ミックス特定は、誤ヒットを減らすため <b>${minNeeded}枚以上</b> の入力をおすすめします。</div>`;
+      return;
+    }
+    const pairs = searchMixPairs(nums);
+    if (pairs && pairs.tooLong) {
+      panel.innerHTML = `<div class="muted">ミックス特定は計算負荷の関係で <b>最大14枚まで</b> 入力できます。直近の8〜12枚に絞って入力してください。</div>`;
+      return;
+    }
+    if (pairs.length === 0) {
+      panel.innerHTML = `<div class="muted">2本の配列（位置差${MAX_DIFF}枚以内）に振り分けられる組み合わせが見つかりませんでした（入力: ${nums.join(" → ")}）。</div>`;
+      return;
+    }
+    lastHits = pairs;
+    if (keepSelected && selectedIndex !== null && selectedIndex >= lastHits.length) {
+      selectedIndex = null;
+    }
+    if (lastHits.length === 1) selectedIndex = 0;
+    saveAppState();
+    renderResultsView();
+    return;
+  }
+
+  const hits = searchSingle(nums);
+  if (hits.length === 0) {
+    panel.innerHTML = `<div class="muted">一致する配列が見つかりませんでした（入力: ${nums.join(" → ")}）</div>`;
+    return;
+  }
+  lastHits = hits;
+  if (keepSelected && selectedIndex !== null && selectedIndex >= lastHits.length) {
+    selectedIndex = null;
+  }
+  if (lastHits.length === 1) selectedIndex = 0;
+  saveAppState();
+  renderResultsView();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const searchBtn = document.getElementById("searchBtn");
+  const seqInput = document.getElementById("seqInput");
+  const maxPerPerson = document.getElementById("maxPerPerson");
+
+  loadSavedSlots();
+  renderSavedSlots();
+  const restored = loadAppState();
+  applyTabUI();
+  if (restored) {
+    searchAndRender(true);
+  }
+
+  document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
+  document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
+  document.getElementById("stealthSpinBtn").addEventListener("click", runStealthSpin);
+  document.getElementById("stealthInput").addEventListener("input", updateStealthLiveBadge);
+  document.getElementById("stealthInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") runStealthSpin();
+  });
+  document.querySelectorAll(".stealth-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      stealthMode = btn.dataset.smode;
+      document.querySelectorAll(".stealth-mode-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.smode === stealthMode);
+      });
+      updateStealthLiveBadge();
+    });
+  });
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      currentSide = tab.dataset.side;
+      applyTabUI();
+      searchAndRender(false);
+    });
+  });
+
+  searchBtn.addEventListener("click", () => searchAndRender(false));
+  document.getElementById("onlyHigh").addEventListener("change", () => {
+    saveAppState();
+    if (currentSide === "all" || lastHits.length > 0) renderResultsView();
+  });
+  document.getElementById("gapMode").addEventListener("change", () => {
+    saveAppState();
+    applyTabUI();
+    searchAndRender(false);
+  });
+  maxPerPerson.addEventListener("input", () => {
+    saveAppState();
+    applyTabUI();
+    if (isGapMode()) {
+      searchAndRender(false);
+    } else if (currentSide === "all" || lastHits.length > 0) {
+      renderResultsView();
+    }
+  });
+  seqInput.addEventListener("input", () => {
+    state[currentSide] = seqInput.value;
+    saveAppState();
+    updateLiveMatchBadge();
+  });
+  seqInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") searchAndRender(false);
+  });
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    seqInput.value = "";
+    state[currentSide] = "";
+    lastHits = [];
+    selectedIndex = null;
+    saveAppState();
+    updateLiveMatchBadge();
+    if (currentSide === "all") {
+      renderAllPatternsView();
+    } else {
+      renderResultsView();
+    }
+  });
+
+  document.getElementById("saveSlotBtn").addEventListener("click", addCurrentToSlots);
+  document.getElementById("savedList").addEventListener("click", e => {
+    const delBtn = e.target.closest(".del-btn");
+    if (delBtn && delBtn.dataset.delIdx !== undefined) {
+      e.stopPropagation();
+      const idx = parseInt(delBtn.dataset.delIdx, 10);
+      savedSlots.splice(idx, 1);
+      persistSavedSlots();
+      renderSavedSlots();
+      return;
+    }
+    const chip = e.target.closest(".saved-chip");
+    if (chip && chip.dataset.slotIdx !== undefined) {
+      const slot = savedSlots[parseInt(chip.dataset.slotIdx, 10)];
+      if (!slot) return;
+      currentSide = slot.side;
+      state[currentSide] = slot.input || "";
+      allMainPattern = slot.allMainPattern || 1;
+      allPairPattern = slot.allPairPattern || 2;
+      selectedIndex = typeof slot.selectedIndex === "number" ? slot.selectedIndex : null;
+      if (slot.maxPerPerson !== undefined) {
+        maxPerPerson.value = slot.maxPerPerson;
+      }
+      applyTabUI();
+      searchAndRender(true);
+    }
+  });
+
+  document.getElementById("resultPanel").addEventListener("change", e => {
+    if (e.target.id === "allMainSelect") {
+      allMainPattern = parseInt(e.target.value, 10);
+      allPairPattern = getPairPatternNo(allMainPattern);
+      saveAppState();
+      renderAllPatternsView();
+    } else if (e.target.id === "allPairSelect") {
+      allPairPattern = parseInt(e.target.value, 10);
+      saveAppState();
+      renderAllPatternsView();
+    }
+  });
+
+  document.getElementById("resultPanel").addEventListener("click", e => {
+    if (e.target.id === "backToListBtn") {
+      selectedIndex = null;
+      saveAppState();
+      renderResultsView();
+      return;
+    }
+    if (e.target.classList.contains("card-img")) {
+      openModal(e.target.src, e.target.dataset.caption);
+      return;
+    }
+    const hitCard = e.target.closest(".hit.clickable");
+    if (hitCard && hitCard.dataset.hitIdx !== undefined) {
+      selectedIndex = parseInt(hitCard.dataset.hitIdx, 10);
+      saveAppState();
+      renderResultsView();
+    }
+  });
+
+  document.getElementById("imgModal").addEventListener("click", closeModal);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeModal();
+  });
+});
+</script>
+</body>
+</html>
