@@ -182,7 +182,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+  }
+  .stealth-top-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
   }
   .stealth-title {
     font-size: 16px;
@@ -196,8 +201,41 @@
     border: 1px solid #334155;
     border-radius: 6px;
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: 12px;
     cursor: pointer;
+  }
+  /* MAX設定ドロワー（普段は閉じてスッキリ） */
+  .stealth-settings {
+    display: none;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+  }
+  .stealth-settings.open {
+    display: flex;
+  }
+  .stealth-max-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+  .stealth-max-input {
+    width: 52px;
+    padding: 4px;
+    font-size: 14px;
+    text-align: center;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    background: #0b1220;
+    color: #f8fafc;
   }
   .stealth-modes {
     display: flex;
@@ -225,10 +263,10 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .stealth-gap-btn {
-    flex: 1;
+    width: 100%;
     padding: 8px;
     font-size: 12px;
     font-weight: 700;
@@ -244,28 +282,6 @@
     background: #34d399;
     border-color: #34d399;
   }
-  .stealth-max-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    padding: 4px 10px;
-    font-size: 12px;
-    color: #94a3b8;
-    font-weight: 700;
-  }
-  .stealth-max-input {
-    width: 48px;
-    padding: 4px;
-    font-size: 14px;
-    text-align: center;
-    border: 1px solid #475569;
-    border-radius: 6px;
-    background: #0b1220;
-    color: #f8fafc;
-  }
   .slot-display {
     display: flex;
     justify-content: center;
@@ -274,12 +290,12 @@
     background: #1e293b;
     border: 2px solid #334155;
     border-radius: 12px;
-    padding: 20px 12px;
+    padding: 18px 12px;
     margin-bottom: 10px;
   }
   .slot-reel {
     min-width: 68px;
-    height: 80px;
+    height: 78px;
     padding: 0 8px;
     display: flex;
     align-items: center;
@@ -296,15 +312,15 @@
   .slot-reel.spinning {
     color: #fbbf24;
   }
-  /* カウントダウン（進める・戻す・リセット）ボタン */
+  /* カウントダウン（-1を大きく、Rは薄く離す） */
   .stealth-step-row {
     display: flex;
     gap: 8px;
     margin-bottom: 12px;
+    align-items: stretch;
   }
   .stealth-step-btn {
-    flex: 1;
-    padding: 8px;
+    padding: 10px 8px;
     font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -320,21 +336,33 @@
     border-color: #38bdf8;
   }
   .stealth-step-btn.step-minus {
-    flex: 2;
+    flex: 3;
+    font-size: 16px;
     color: #38bdf8;
     border-color: #0284c7;
   }
+  .stealth-step-btn.step-plus {
+    flex: 1.2;
+  }
+  .stealth-step-btn.step-reset {
+    flex: 0.7;
+    margin-left: 6px;
+    font-size: 11px;
+    color: #64748b;
+    background: #0b1220;
+    border-color: #1e293b;
+  }
   .stealth-input-row {
     display: flex;
-    gap: 6px;
+    gap: 5px;
     margin-bottom: 12px;
   }
   .stealth-input {
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    padding: 12px 8px;
-    font-size: 16px;
+    padding: 11px 8px;
+    font-size: 15px;
     text-align: center;
     border-radius: 10px;
     border: 1px solid #475569;
@@ -342,10 +370,11 @@
     color: #f8fafc;
   }
   .stealth-skip-btn,
-  .stealth-del-btn {
-    width: 44px;
+  .stealth-del-btn,
+  .stealth-clear-btn {
+    width: 38px;
     flex-shrink: 0;
-    font-size: 18px;
+    font-size: 15px;
     font-weight: 700;
     color: #94a3b8;
     background: #1e293b;
@@ -357,14 +386,20 @@
     color: #fbbf24;
     border-color: #78350f;
   }
+  .stealth-clear-btn {
+    color: #f87171;
+    border-color: #450a0a;
+    font-size: 13px;
+  }
   .stealth-skip-btn:active,
-  .stealth-del-btn:active {
+  .stealth-del-btn:active,
+  .stealth-clear-btn:active {
     background: #334155;
     color: #f8fafc;
   }
   .stealth-spin-btn {
     width: 100%;
-    padding: 14px;
+    padding: 13px;
     font-size: 18px;
     font-weight: 800;
     letter-spacing: 0.12em;
@@ -485,6 +520,12 @@
     background: #38bdf8;
     color: #0f172a;
   }
+  /* 入力済みの番号を薄く色変え */
+  .cipher-num.tapped {
+    background: #0c4a6e;
+    color: #bae6fd;
+    box-shadow: inset 0 0 0 1px #38bdf8;
+  }
   /* 確定したパラレル番号を光らせるスタイル */
   .cipher-num.star-glow {
     background: #facc15;
@@ -569,7 +610,17 @@
 <div id="stealthView">
   <div class="stealth-top">
     <span class="stealth-title">NUMBER SLOT</span>
-    <button type="button" class="stealth-exit" id="exitStealthBtn">←</button>
+    <div class="stealth-top-actions">
+      <button type="button" class="stealth-exit" id="stealthGearBtn" title="MAX設定">⚙</button>
+      <button type="button" class="stealth-exit" id="exitStealthBtn" title="通常画面へ">←</button>
+    </div>
+  </div>
+  <!-- MAX設定ドロワー -->
+  <div class="stealth-settings" id="stealthSettings">
+    <label class="stealth-max-wrap">
+      MAX
+      <input id="stealthMaxInput" class="stealth-max-input" type="number" min="1" max="100" placeholder="21">
+    </label>
   </div>
   <div class="stealth-modes">
     <button type="button" class="stealth-mode-btn active" data-smode="1c">MODE 1</button>
@@ -577,10 +628,6 @@
   </div>
   <div class="stealth-opts">
     <button type="button" class="stealth-gap-btn" id="stealthGapBtn">GAP OFF</button>
-    <label class="stealth-max-wrap">
-      MAX
-      <input id="stealthMaxInput" class="stealth-max-input" type="number" min="1" max="100" placeholder="21">
-    </label>
   </div>
   <div class="slot-display">
     <div class="slot-reel" id="reel0">-</div>
@@ -589,13 +636,14 @@
   <!-- あと何枚で出るを進める・戻す・リセットボタン -->
   <div class="stealth-step-row">
     <button type="button" class="stealth-step-btn step-minus" id="stealthStepMinusBtn">-1</button>
-    <button type="button" class="stealth-step-btn" id="stealthStepPlusBtn">+1</button>
-    <button type="button" class="stealth-step-btn" id="stealthStepResetBtn">R</button>
+    <button type="button" class="stealth-step-btn step-plus" id="stealthStepPlusBtn">+1</button>
+    <button type="button" class="stealth-step-btn step-reset" id="stealthStepResetBtn">R</button>
   </div>
   <div class="stealth-input-row">
     <input id="stealthInput" class="stealth-input" type="text" placeholder="42 67 ? 40">
     <button type="button" class="stealth-skip-btn" id="stealthSkipBtn" title="見えない区間をスキップ（?）">?</button>
     <button type="button" class="stealth-del-btn" id="stealthDelOneBtn" title="1個消す">⌫</button>
+    <button type="button" class="stealth-clear-btn" id="stealthClearBtn" title="全消し">C</button>
   </div>
   <button type="button" class="stealth-spin-btn" id="stealthSpinBtn">SPIN</button>
   <div class="stealth-sub" id="stealthSub"></div>
@@ -758,6 +806,16 @@ function setCipherGlowNums(numSet) {
   document.querySelectorAll(".cipher-num").forEach(el => {
     const n = parseInt(el.dataset.cnum, 10);
     el.classList.toggle("star-glow", !!(numSet && numSet.has(n)));
+  });
+}
+
+// 早見表の「タップした番号」の色変えを反映
+function syncCipherTappedNums() {
+  const sInput = document.getElementById("stealthInput");
+  const tappedSet = new Set(parseInput(sInput ? sInput.value : ""));
+  document.querySelectorAll(".cipher-num").forEach(el => {
+    const n = parseInt(el.dataset.cnum, 10);
+    el.classList.toggle("tapped", tappedSet.has(n));
   });
 }
 
@@ -1050,6 +1108,7 @@ function updateLiveMatchBadge() {
 
 // ステルス画面の入力中：1件確定した時点でSPINを押さなくても 配列番号 & 100% 表示＆パラレル番号を光らせる
 function updateStealthLiveBadge() {
+  syncCipherTappedNums();
   const sub = document.getElementById("stealthSub");
   if (!sub || spinTimer || !window.AIKATSU_PATTERNS) return;
   const tokens = parseTokens(document.getElementById("stealthInput").value);
@@ -1390,7 +1449,7 @@ function searchMixPairs(tokens) {
 
     for (const a of hitsA) {
       for (const b of hitsB) {
-        if (a.pattern === b.pattern) continue;
+        // 店員さんの補充ミスで左右が同じ配列番号（例：1&1）になることも許容
         if (Math.abs(a.endIdx - b.endIdx) > allowedDiff) continue;
 
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
@@ -1530,17 +1589,18 @@ function runStealthSpin(skipAnimation = false) {
   reel1.classList.add("spinning");
   sub.textContent = "";
 
+  // 現場で待たされないよう約0.15秒に短縮
   let ticks = 0;
   spinTimer = setInterval(() => {
     reel0.textContent = Math.floor(Math.random() * 10);
     reel1.textContent = Math.floor(Math.random() * 10);
     ticks++;
-    if (ticks >= 14) {
+    if (ticks >= 4) {
       clearInterval(spinTimer);
       spinTimer = null;
       finishSpin();
     }
-  }, 45);
+  }, 38);
 }
 
 function enterStealth() {
@@ -1804,7 +1864,7 @@ function applyTabUI() {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
     seqInput.placeholder = "出た番号を入力（見えない人は間に ? を入れる 例: 42 67 ? 40）";
-    modeHint.textContent = `${gapTxt}左右ミックス特定モード：位置の差が${allowedDiff}枚以内の対候補と「早い方の★まで合計何枚・何人」を表示します。`;
+    modeHint.textContent = `${gapTxt}左右ミックス特定モード：位置の差が${allowedDiff}枚以内の対候補（同一配列同士 1&1 等も含む）と「早い方の★まで合計何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
     searchBtn.classList.remove("mix-btn");
@@ -1921,6 +1981,7 @@ function handleSlotClick(e, fromStealth) {
       });
       document.getElementById("stealthInput").value = slot.input || "";
       stealthOffset = typeof slot.offset === "number" ? slot.offset : 0;
+      syncCipherTappedNums();
       runStealthSpin(true);
     } else {
       searchAndRender(true);
@@ -1943,6 +2004,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // 初期表示がスロット画面なのでステルス側も同期
   enterStealth();
+
+  // MAX設定ドロワー開閉
+  document.getElementById("stealthGearBtn").addEventListener("click", () => {
+    document.getElementById("stealthSettings").classList.toggle("open");
+  });
 
   document.getElementById("enterStealthBtn").addEventListener("click", enterStealth);
   document.getElementById("exitStealthBtn").addEventListener("click", exitStealth);
@@ -1990,7 +2056,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateStealthLiveBadge();
   });
 
-  // 1個だけ消すボタン（数字または ? を消す）
+  // 1個だけ消すボタン
   document.getElementById("stealthDelOneBtn").addEventListener("click", () => {
     const sInput = document.getElementById("stealthInput");
     const rawTokens = sInput.value.match(/\d+|[?*]/g) || [];
@@ -2003,6 +2069,24 @@ document.addEventListener("DOMContentLoaded", () => {
     saveAppState();
     updateStealthLiveBadge();
   });
+
+  // 全消し（C）ボタン
+  document.getElementById("stealthClearBtn").addEventListener("click", () => {
+    const sInput = document.getElementById("stealthInput");
+    sInput.value = "";
+    seqInput.value = "";
+    state[currentSide] = "";
+    stealthOffset = 0;
+    stealthLastResults = [];
+    stealthLastPatternLabel = "";
+    document.getElementById("reel0").textContent = "-";
+    document.getElementById("reel1").textContent = "-";
+    document.getElementById("stealthSub").textContent = "";
+    setCipherGlowNums(null);
+    syncCipherTappedNums();
+    saveAppState();
+  });
+
   document.getElementById("stealthGapBtn").addEventListener("click", () => {
     const gapEl = document.getElementById("gapMode");
     gapEl.checked = !gapEl.checked;
