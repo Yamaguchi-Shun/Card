@@ -20,6 +20,13 @@
     vertical-align: middle;
     overflow: hidden;
   }
+  /* 左右のタイトル行の高さが違うとテーブルがズレるので高さを揃える */
+  .pair-grid .pair-col-title {
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
   /* 画像セルをflexで横一列に固定（縦に折り返さない） */
   .pair-grid .img-cell {
     display: flex;
@@ -135,6 +142,11 @@
     color: #ef4444;
   }
   @media (max-width: 640px) {
+    .pair-grid .pair-col-title {
+      min-height: 60px; /* 左が3行になっても右と同じ高さにする */
+      font-size: 12px;
+      line-height: 1.3;
+    }
     .pair-grid table tr,
     .pair-grid table td,
     .pair-grid .img-cell {
