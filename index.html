@@ -325,6 +325,50 @@
     min-height: 20px;
     font-variant-numeric: tabular-nums;
   }
+  /* ステルス画面下の暗号風早見表 */
+  .stealth-cipher {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #1e293b;
+  }
+  .cipher-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: #64748b;
+    table-layout: fixed;
+  }
+  .cipher-table th,
+  .cipher-table td {
+    padding: 6px 2px;
+    text-align: center;
+    border-bottom: 1px solid #1e293b;
+  }
+  .cipher-table th {
+    font-weight: 700;
+    color: #475569;
+    font-size: 13px;
+  }
+  .cipher-table td.cipher-row-head {
+    font-weight: 700;
+    color: #475569;
+    width: 28px;
+  }
+  .cipher-num {
+    display: inline-block;
+    min-width: 28px;
+    padding: 4px 0;
+    border-radius: 6px;
+    color: #94a3b8;
+    background: #1e293b;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cipher-num:active {
+    background: #38bdf8;
+    color: #0f172a;
+  }
 
   @media (max-width: 640px) {
     .pair-grid .pair-col-title {
@@ -413,6 +457,72 @@
   <input id="stealthInput" class="stealth-input" type="text" placeholder="36 35 61">
   <button type="button" class="stealth-spin-btn" id="stealthSpinBtn">SPIN</button>
   <div class="stealth-sub" id="stealthSub"></div>
+
+  <!-- 暗号風・光り物番号早見表（タップで上の入力欄に追加） -->
+  <div class="stealth-cipher">
+    <table class="cipher-table">
+      <thead>
+        <tr>
+          <th></th>
+          <th><span style="color:#f472b6;">●</span></th>
+          <th><span style="color:#60a5fa;">●</span></th>
+          <th><span style="color:#c084fc;">●</span></th>
+          <th></th>
+          <th><span style="color:#facc15;">●</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="cipher-row-head">T</td>
+          <td><span class="cipher-num" data-cnum="1">1</span></td>
+          <td><span class="cipher-num" data-cnum="19">19</span></td>
+          <td><span class="cipher-num" data-cnum="42">42</span></td>
+          <td><span class="cipher-num" data-cnum="46">46</span></td>
+          <td><span class="cipher-num" data-cnum="66">66</span></td>
+        </tr>
+        <tr>
+          <td class="cipher-row-head">B</td>
+          <td><span class="cipher-num" data-cnum="2">2</span></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="43">43</span></td>
+          <td><span class="cipher-num" data-cnum="47">47</span></td>
+          <td><span class="cipher-num" data-cnum="67">67</span></td>
+        </tr>
+        <tr>
+          <td class="cipher-row-head">S</td>
+          <td><span class="cipher-num" data-cnum="3">3</span></td>
+          <td><span class="cipher-num" data-cnum="20">20</span></td>
+          <td><span class="cipher-num" data-cnum="44">44</span></td>
+          <td><span class="cipher-num" data-cnum="48">48</span></td>
+          <td><span class="cipher-num" data-cnum="68">68</span></td>
+        </tr>
+        <tr>
+          <td class="cipher-row-head">A</td>
+          <td></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="45">45</span></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="69">69</span></td>
+        </tr>
+        <tr>
+          <td class="cipher-row-head">E</td>
+          <td><span class="cipher-num" data-cnum="18">18</span></td>
+          <td><span class="cipher-num" data-cnum="40">40</span></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="64">64</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td class="cipher-row-head"></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="41">41</span></td>
+          <td></td>
+          <td><span class="cipher-num" data-cnum="65">65</span></td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <!-- 拡大表示用モーダル -->
@@ -1462,6 +1572,20 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       updateStealthLiveBadge();
     });
+  });
+
+  // 暗号風早見表の数字をタップしたら入力欄に追加
+  document.querySelector(".stealth-cipher").addEventListener("click", e => {
+    const numEl = e.target.closest(".cipher-num");
+    if (!numEl) return;
+    const val = numEl.dataset.cnum;
+    const sInput = document.getElementById("stealthInput");
+    const cur = sInput.value.trim();
+    sInput.value = cur ? `${cur} ${val}` : val;
+    seqInput.value = sInput.value;
+    state[currentSide] = sInput.value;
+    saveAppState();
+    updateStealthLiveBadge();
   });
 
   document.querySelectorAll(".tab").forEach(tab => {
