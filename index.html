@@ -1121,16 +1121,22 @@ function updateLiveMatchBadge() {
   }
 }
 
-// ステルス画面の入力中：1件確定した時点でSPINを押さなくても 配列番号 & 100% 表示＆パラレル番号を光らせる
+// ステルス画面の入力中：1件確定した時点でSPINを押さなくても リールの残り枚数 & 配列番号 & 100% 表示＆パラレル番号を光らせる
 function updateStealthLiveBadge() {
   syncCipherTappedNums();
   const sub = document.getElementById("stealthSub");
+  const reel0 = document.getElementById("reel0");
+  const reel1 = document.getElementById("reel1");
   if (!sub || spinTimer || !window.AIKATSU_PATTERNS) return;
+
   const tokens = parseTokens(document.getElementById("stealthInput").value);
   const nums = tokens.filter(t => !isSkipToken(t));
   if (nums.length === 0) {
     sub.textContent = "";
     stealthLastPatternLabel = "";
+    stealthLastResults = [];
+    reel0.textContent = "-";
+    reel1.textContent = "-";
     setCipherGlowNums(null);
     return;
   }
@@ -1140,6 +1146,9 @@ function updateStealthLiveBadge() {
     if (nums.length < minNeeded || nums.length > 14) {
       sub.textContent = "";
       stealthLastPatternLabel = "";
+      stealthLastResults = [];
+      reel0.textContent = "-";
+      reel1.textContent = "-";
       setCipherGlowNums(null);
       return;
     }
@@ -1148,7 +1157,6 @@ function updateStealthLiveBadge() {
     if (count === 1) {
       const { a, b } = pairs[0];
       stealthLastPatternLabel = `P${a.pattern}&P${b.pattern}`;
-      sub.textContent = `${stealthLastPatternLabel} | 100%`;
       const listA = window.AIKATSU_PATTERNS[a.pattern];
       const listB = window.AIKATSU_PATTERNS[b.pattern];
       const afterA = listA.slice(a.endIdx + 1);
@@ -1157,6 +1165,9 @@ function updateStealthLiveBadge() {
       const idxB = afterB.findIndex(c => c.star);
       const posA = idxA === -1 ? Infinity : afterA[idxA].pos;
       const posB = idxB === -1 ? Infinity : afterB[idxB].pos;
+      const curA = listA[a.endIdx].pos;
+      const curB = listB[b.endIdx].pos;
+
       const targetCard = (idxA === -1 && idxB === -1) ? null : (posA <= posB ? afterA[idxA] : afterB[idxB]);
       const glow = new Set();
       if (targetCard && targetCard.nos) {
@@ -1165,9 +1176,29 @@ function updateStealthLiveBadge() {
         });
       }
       setCipherGlowNums(glow);
+
+      // リールの残り枚数も自動で更新
+      if (idxA === -1 && idxB === -1) {
+        reel0.textContent = "0";
+        reel1.textContent = "0";
+        stealthLastResults = [];
+        sub.textContent = `${stealthLastPatternLabel} | 100% | NO`;
+      } else {
+        const starPos = Math.min(posA, posB);
+        const remA = Math.max(0, starPos - curA - 1);
+        const remB = Math.max(0, starPos - curB - 1);
+        const totalEst = remA + remB + 1;
+        stealthLastResults = [{ mainNum: totalEst, subText: `${remA}+${remB}+1` }];
+        stealthOffset = 0;
+        drawStealthReel(totalEst);
+        sub.textContent = `${stealthLastPatternLabel} | 100%`;
+      }
     } else {
       sub.textContent = "";
       stealthLastPatternLabel = "";
+      stealthLastResults = [];
+      reel0.textContent = "-";
+      reel1.textContent = "-";
       setCipherGlowNums(null);
     }
   } else {
@@ -1175,7 +1206,6 @@ function updateStealthLiveBadge() {
     if (hits.length === 1) {
       const h = hits[0];
       stealthLastPatternLabel = `P${h.pattern}`;
-      sub.textContent = `${stealthLastPatternLabel} | 100%`;
       const after = h.list.slice(h.endIdx + 1);
       const idx = after.findIndex(c => c.star);
       const glow = new Set();
@@ -1185,9 +1215,26 @@ function updateStealthLiveBadge() {
         });
       }
       setCipherGlowNums(glow);
+
+      // リールの残り枚数も自動で更新
+      if (idx === -1) {
+        reel0.textContent = "0";
+        reel1.textContent = "0";
+        stealthLastResults = [];
+        sub.textContent = `${stealthLastPatternLabel} | 100% | NO`;
+      } else {
+        const dist = idx + 1;
+        stealthLastResults = [{ mainNum: dist, subText: String(dist) }];
+        stealthOffset = 0;
+        drawStealthReel(dist);
+        sub.textContent = `${stealthLastPatternLabel} | 100%`;
+      }
     } else {
       sub.textContent = "";
       stealthLastPatternLabel = "";
+      stealthLastResults = [];
+      reel0.textContent = "-";
+      reel1.textContent = "-";
       setCipherGlowNums(null);
     }
   }
