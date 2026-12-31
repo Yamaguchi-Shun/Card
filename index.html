@@ -1313,7 +1313,7 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
   return html;
 }
 
-// 連続グループ検索（? = 無制限スキップ / ?11 = 相手が11枚買った想定の距離指定スキップ）
+// 連続グループ検索（? = 無制限スキップ / ?11 = 左右差5枚を前提にした高精度な距離指定スキップ）
 function findMatchesInList(list, tokens, gapEnabled) {
   const { groups, gaps } = splitTokensWithGaps(tokens);
   if (groups.length === 0) return [];
@@ -1334,11 +1334,12 @@ function findMatchesInList(list, tokens, gapEnabled) {
     const g = groups[gIdx];
     const hits = [];
     for (let i = minPoolIdx; i <= pool.length - g.length; i++) {
-      // 距離指定（?11 など）がある場合は、前のグループ末尾位置との差をチェック
+      // 距離指定（?11 など）がある場合は、左右の差（最大5枚）を前提に絞り込む
       if (targetGap !== null && prevOrigPos !== null) {
         const diff = pool[i].card.pos - prevOrigPos;
-        const minDiff = Math.max(1, Math.floor(targetGap / 2) - 2);
-        const maxDiff = targetGap + 3;
+        const half = Math.round(targetGap / 2);
+        const minDiff = Math.max(1, half - 2);
+        const maxDiff = half + 3;
         if (diff < minDiff) continue;
         if (diff > maxDiff) break;
       }
