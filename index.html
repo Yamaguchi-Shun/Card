@@ -574,7 +574,7 @@
       <div class="tab" data-side="mix">左右ミックス特定</div>
       <div class="tab" data-side="all">全配列比較</div>
     </div>
-    <input id="seqInput" type="text" placeholder="出た番号をスペース/カンマ区切りで入力（例: 42 67 ? 40）">
+    <input id="seqInput" type="text" placeholder="出た番号を入力（例: 42 67 ? 40 ／ 距離指定: 18 ?11 40）">
     <div class="row">
       <button id="searchBtn">検索</button>
       <span id="liveMatchBadge" style="font-size:12px;"></span>
@@ -588,7 +588,7 @@
       </label>
     </div>
     <div id="modeHint" class="muted" style="margin-top:6px;">
-      単体検索モード：見えない人がいた時は間に <b>?</b> を入れて検索できます（例：42 67 ? 40）。
+      単体検索モード：見えない人がいた時は <b>?</b>、距離が分かる時は <b>?11</b> のように枚数指定できます（例：18 ?11 40）。
     </div>
 
     <!-- 別配列を保存して切り替え -->
@@ -640,7 +640,7 @@
     <button type="button" class="stealth-step-btn step-reset" id="stealthStepResetBtn">R</button>
   </div>
   <div class="stealth-input-row">
-    <input id="stealthInput" class="stealth-input" type="text" placeholder="42 67 ? 40">
+    <input id="stealthInput" class="stealth-input" type="text" placeholder="18 ?11 40">
     <button type="button" class="stealth-skip-btn" id="stealthSkipBtn" title="見えない区間をスキップ（?）">?</button>
     <button type="button" class="stealth-del-btn" id="stealthDelOneBtn" title="1個消す">⌫</button>
     <button type="button" class="stealth-clear-btn" id="stealthClearBtn" title="全消し">C</button>
@@ -761,44 +761,59 @@ let stealthOffset = 0;
 
 const IMG_BASE = "https://dcd.aikatsu.com/encore/images/cardlist/card/";
 
-// 入力文字列から数字とスキップ記号（? または *）をトークン化
+// スキップトークン判定（"?" または "?11" のような距離指定スキップ）
+function isSkipToken(t) {
+  return typeof t === "string" && t.startsWith("?");
+}
+
+// 入力文字列から数字とスキップ記号（? / * / ?11 / *11）をトークン化
 function parseTokens(str) {
-  const matches = str.match(/\d+|[?*]/g) || [];
+  const matches = str.match(/[?*]\d*|\d+/g) || [];
   const tokens = [];
   for (const m of matches) {
-    if (m === "?" || m === "*") {
-      if (tokens.length > 0 && tokens[tokens.length - 1] !== "?") {
-        tokens.push("?");
+    if (m.startsWith("?") || m.startsWith("*")) {
+      const distStr = m.slice(1);
+      const norm = distStr ? `?${parseInt(distStr, 10)}` : "?";
+      if (tokens.length > 0 && !isSkipToken(tokens[tokens.length - 1])) {
+        tokens.push(norm);
+      } else if (tokens.length > 0 && isSkipToken(tokens[tokens.length - 1]) && distStr) {
+        tokens[tokens.length - 1] = norm;
       }
     } else {
       tokens.push(parseInt(m, 10));
     }
   }
-  while (tokens.length > 0 && tokens[tokens.length - 1] === "?") tokens.pop();
+  while (tokens.length > 0 && isSkipToken(tokens[tokens.length - 1])) tokens.pop();
   return tokens;
 }
 
-// 数字だけを取り出す
+// 数字だけを取り出す（?11 の数字はカード番号ではないので除外）
 function parseInput(str) {
-  return (str.match(/\d+/g) || []).map(n => parseInt(n, 10));
+  return parseTokens(str).filter(t => !isSkipToken(t));
 }
 
-// トークン配列を「連続グループ」の配列に分割
-function splitTokensIntoGroups(tokens) {
+// トークン配列を「連続グループ」と「その間のスキップ情報」に分割
+// 戻り値: { groups: [[42, 67], [40]], gaps: [null | number] }
+function splitTokensWithGaps(tokens) {
   const groups = [];
+  const gaps = [];
   let cur = [];
   for (const t of tokens) {
-    if (t === "?") {
+    if (isSkipToken(t)) {
       if (cur.length > 0) {
         groups.push(cur);
         cur = [];
+        const num = t.length > 1 ? parseInt(t.slice(1), 10) : null;
+        gaps.push((!isNaN(num) && num > 0) ? num : null);
       }
     } else {
       cur.push(t);
     }
   }
   if (cur.length > 0) groups.push(cur);
-  return groups;
+  // 末尾の余分なgapを削る
+  while (gaps.length >= groups.length && gaps.length > 0) gaps.pop();
+  return { groups, gaps };
 }
 
 // 早見表の光り（ハイライト）をセット／解除
@@ -1073,7 +1088,7 @@ function updateLiveMatchBadge() {
     return;
   }
   const tokens = parseTokens(document.getElementById("seqInput").value);
-  const nums = tokens.filter(t => t !== "?");
+  const nums = tokens.filter(t => !isSkipToken(t));
   if (nums.length === 0) {
     badge.textContent = "";
     badge.className = "";
@@ -1112,7 +1127,7 @@ function updateStealthLiveBadge() {
   const sub = document.getElementById("stealthSub");
   if (!sub || spinTimer || !window.AIKATSU_PATTERNS) return;
   const tokens = parseTokens(document.getElementById("stealthInput").value);
-  const nums = tokens.filter(t => t !== "?");
+  const nums = tokens.filter(t => !isSkipToken(t));
   if (nums.length === 0) {
     sub.textContent = "";
     stealthLastPatternLabel = "";
@@ -1298,9 +1313,9 @@ function buildCardRows(list, startPos, nextPos, onlyHigh, matchNums = []) {
   return html;
 }
 
-// 連続グループを1つ検索（gapEnabled=falseは全カード連続、gapEnabled=trueは通常ER/PRのみ連続でMAXに縛られない）
+// 連続グループ検索（? = 無制限スキップ / ?11 = 相手が11枚買った想定の距離指定スキップ）
 function findMatchesInList(list, tokens, gapEnabled) {
-  const groups = splitTokensIntoGroups(tokens);
+  const { groups, gaps } = splitTokensWithGaps(tokens);
   if (groups.length === 0) return [];
 
   let pool;
@@ -1315,10 +1330,19 @@ function findMatchesInList(list, tokens, gapEnabled) {
     pool = list.map((card, idx) => ({ origIdx: idx, card }));
   }
 
-  function matchGroupFrom(gIdx, minPoolIdx) {
+  function matchGroupFrom(gIdx, minPoolIdx, prevOrigPos, targetGap) {
     const g = groups[gIdx];
     const hits = [];
     for (let i = minPoolIdx; i <= pool.length - g.length; i++) {
+      // 距離指定（?11 など）がある場合は、前のグループ末尾位置との差をチェック
+      if (targetGap !== null && prevOrigPos !== null) {
+        const diff = pool[i].card.pos - prevOrigPos;
+        const minDiff = Math.max(1, Math.floor(targetGap / 2) - 2);
+        const maxDiff = targetGap + 3;
+        if (diff < minDiff) continue;
+        if (diff > maxDiff) break;
+      }
+
       let ok = true;
       for (let j = 0; j < g.length; j++) {
         if (!pool[i + j].card.nos.includes(g[j])) {
@@ -1331,7 +1355,8 @@ function findMatchesInList(list, tokens, gapEnabled) {
       if (gIdx === groups.length - 1) {
         hits.push({ startPoolIdx: i, endPoolIdx });
       } else {
-        const subHits = matchGroupFrom(gIdx + 1, endPoolIdx + 1);
+        const nextOrigPos = pool[endPoolIdx].card.pos;
+        const subHits = matchGroupFrom(gIdx + 1, endPoolIdx + 1, nextOrigPos, gaps[gIdx]);
         for (const sh of subHits) {
           hits.push({ startPoolIdx: i, endPoolIdx: sh.endPoolIdx });
         }
@@ -1340,7 +1365,7 @@ function findMatchesInList(list, tokens, gapEnabled) {
     return hits;
   }
 
-  const rawHits = matchGroupFrom(0, 0);
+  const rawHits = matchGroupFrom(0, 0, null, null);
   const seen = new Set();
   const res = [];
   for (const h of rawHits) {
@@ -1371,7 +1396,7 @@ function searchMixPairs(tokens) {
   const patterns = window.AIKATSU_PATTERNS || {};
   const numIndices = [];
   for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i] !== "?") numIndices.push(i);
+    if (!isSkipToken(tokens[i])) numIndices.push(i);
   }
   const n = numIndices.length;
   if (n < 2) return [];
@@ -1401,20 +1426,20 @@ function searchMixPairs(tokens) {
     let numPos = 0;
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
-      if (t === "?") {
-        if (seqA.length > 0 && seqA[seqA.length - 1] !== "?") seqA.push("?");
-        if (seqB.length > 0 && seqB[seqB.length - 1] !== "?") seqB.push("?");
+      if (isSkipToken(t)) {
+        if (seqA.length > 0 && !isSkipToken(seqA[seqA.length - 1])) seqA.push(t);
+        if (seqB.length > 0 && !isSkipToken(seqB[seqB.length - 1])) seqB.push(t);
       } else {
         if ((mask & (1 << numPos)) === 0) seqA.push(t);
         else seqB.push(t);
         numPos++;
       }
     }
-    while (seqA.length > 0 && seqA[seqA.length - 1] === "?") seqA.pop();
-    while (seqB.length > 0 && seqB[seqB.length - 1] === "?") seqB.pop();
+    while (seqA.length > 0 && isSkipToken(seqA[seqA.length - 1])) seqA.pop();
+    while (seqB.length > 0 && isSkipToken(seqB[seqB.length - 1])) seqB.pop();
 
-    const hasNumA = seqA.some(t => t !== "?");
-    const hasNumB = seqB.some(t => t !== "?");
+    const hasNumA = seqA.some(t => !isSkipToken(t));
+    const hasNumB = seqB.some(t => !isSkipToken(t));
     if (!gapEnabled && (!hasNumA || !hasNumB)) continue;
 
     if (gapEnabled && !hasNumB) {
@@ -1449,7 +1474,6 @@ function searchMixPairs(tokens) {
 
     for (const a of hitsA) {
       for (const b of hitsB) {
-        // 店員さんの補充ミスで左右が同じ配列番号（例：1&1）になることも許容
         if (Math.abs(a.endIdx - b.endIdx) > allowedDiff) continue;
 
         const key = `${a.pattern}:${a.startIdx}-${a.endIdx}|${b.pattern}:${b.startIdx}-${b.endIdx}`;
@@ -1467,7 +1491,7 @@ function searchMixPairs(tokens) {
 function runStealthSpin(skipAnimation = false) {
   const inputVal = document.getElementById("stealthInput").value;
   const tokens = parseTokens(inputVal);
-  const nums = tokens.filter(t => t !== "?");
+  const nums = tokens.filter(t => !isSkipToken(t));
   const reel0 = document.getElementById("reel0");
   const reel1 = document.getElementById("reel1");
   const sub = document.getElementById("stealthSub");
@@ -1852,7 +1876,7 @@ function applyTabUI() {
   const seqInput = document.getElementById("seqInput");
   const allowedDiff = isGapMode() ? GAP_MAX_DIFF : MAX_DIFF;
   const gapTxt = isGapMode()
-    ? `【飛び飛びOK中：通常ER/PRのみ・位置差${GAP_MAX_DIFF}枚以内・間に ? でスキップ可（1人max=${getMaxPerPerson() || "未設定"}は人数計算専用）】`
+    ? `【飛び飛びOK中：通常ER/PRのみ・位置差${GAP_MAX_DIFF}枚以内・? / ?11 でスキップ可（1人max=${getMaxPerPerson() || "未設定"}は人数計算専用）】`
     : "";
 
   document.querySelectorAll(".tab").forEach(t => {
@@ -1863,7 +1887,7 @@ function applyTabUI() {
   if (currentSide === "mix") {
     searchBtn.textContent = "対の配列を特定";
     searchBtn.classList.add("mix-btn");
-    seqInput.placeholder = "出た番号を入力（見えない人は間に ? を入れる 例: 42 67 ? 40）";
+    seqInput.placeholder = "出た番号を入力（例: 42 67 ? 40 ／ 距離指定: 18 ?11 40）";
     modeHint.textContent = `${gapTxt}左右ミックス特定モード：位置の差が${allowedDiff}枚以内の対候補（同一配列同士 1&1 等も含む）と「早い方の★まで合計何枚・何人」を表示します。`;
   } else if (currentSide === "all") {
     searchBtn.textContent = "配列内を検索";
@@ -1873,8 +1897,8 @@ function applyTabUI() {
   } else {
     searchBtn.textContent = "検索";
     searchBtn.classList.remove("mix-btn");
-    seqInput.placeholder = "出た番号を入力（見えない人は間に ? を入れる 例: 42 67 ? 40）";
-    modeHint.textContent = `${gapTxt}単体検索モード：候補に「次の★まであと何枚（＋左右差最大${MAX_DIFF}枚での人数目安）」を表示します。タップすると確定配列と対配列（1⇄2, 3⇄4…）を横揃え表示します。`;
+    seqInput.placeholder = "出た番号を入力（例: 42 67 ? 40 ／ 距離指定: 18 ?11 40）";
+    modeHint.textContent = `${gapTxt}単体検索モード：見えない人がいた時は <b>?</b>、距離が分かる時は <b>?11</b> のように枚数指定できます（例：18 ?11 40）。`;
   }
   updateLiveMatchBadge();
 }
@@ -1899,7 +1923,7 @@ function searchAndRender(keepSelected = false) {
   }
 
   const tokens = parseTokens(inputVal);
-  const nums = tokens.filter(t => t !== "?");
+  const nums = tokens.filter(t => !isSkipToken(t));
   if (nums.length === 0) {
     panel.innerHTML = `<div class="muted">番号を入力して「検索」を押してください。</div>`;
     return;
@@ -2046,7 +2070,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("stealthSkipBtn").addEventListener("click", () => {
     const sInput = document.getElementById("stealthInput");
     const tokens = parseTokens(sInput.value);
-    if (tokens.length === 0 || tokens[tokens.length - 1] === "?") return;
+    if (tokens.length === 0 || isSkipToken(tokens[tokens.length - 1])) return;
     sInput.value = sInput.value.trim() + " ?";
     seqInput.value = sInput.value;
     state[currentSide] = sInput.value;
@@ -2059,7 +2083,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1個だけ消すボタン
   document.getElementById("stealthDelOneBtn").addEventListener("click", () => {
     const sInput = document.getElementById("stealthInput");
-    const rawTokens = sInput.value.match(/\d+|[?*]/g) || [];
+    const rawTokens = sInput.value.match(/[?*]\d*|\d+/g) || [];
     rawTokens.pop();
     sInput.value = rawTokens.join(" ");
     seqInput.value = sInput.value;
